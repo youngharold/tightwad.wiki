@@ -108,3 +108,11 @@ Llama 3.1 8B (M4 Metal draft) → Llama 3.3 70B (4-GPU RPC pool: 4070+3060+2070+
 | **Llama 3.1 8B → Llama 3.3 70B** | **100%** | **4.1 tok/s (1.86x faster)** |
 
 Llama 3.2 (1B/3B) has a different architecture from Llama 3.1/3.3 despite sharing a tokenizer. Same tokenizer is necessary but not sufficient — the models must share the same architecture for high acceptance.
+
+## Next Test: Internet GPU Pooling
+
+Pool GPUs across the internet (not just LAN) via Tailscale/WireGuard to load a model too large for any single location. The RPC backend and proxy are plain TCP/HTTP — they work over any network path.
+
+**Why speculation matters even more over the internet:** Higher latency means autoregressive generation is even slower (each token = one internet round-trip). Speculation amortizes that latency over 32 tokens per round-trip. The worse the latency, the bigger the speculation win.
+
+**Goal:** Load a 100B+ model across geographically distributed GPUs and benchmark speculative decoding over internet latency. Draft model runs locally (zero network cost), target verifies over the tunnel.
