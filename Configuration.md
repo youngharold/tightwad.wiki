@@ -151,6 +151,49 @@ workers:
 
 Tensor split is calculated across all GPUs in order: coordinator locals first, then workers top-to-bottom.
 
+## Combined Mode Config
+
+To use speculation over an RPC pool, point the proxy's `target` at the RPC coordinator URL:
+
+```yaml
+# RPC pool runs the large model across multiple GPUs
+coordinator:
+  host: 0.0.0.0
+  port: 8090
+  backend: cuda
+  gpus:
+    - name: "RTX 4070 Ti Super"
+      vram_gb: 16
+    - name: "RTX 3060"
+      vram_gb: 12
+
+workers:
+  - host: 192.168.86.250
+    gpus:
+      - name: "RTX 2070"
+        vram_gb: 8
+        rpc_port: 50052
+  - host: 192.168.86.28
+    gpus:
+      - name: "Apple M2 Metal"
+        vram_gb: 11
+        rpc_port: 50052
+
+# Proxy drafts locally, verifies against the pool
+proxy:
+  max_draft_tokens: 32
+  draft:
+    url: http://127.0.0.1:8081       # Any junk hardware running llama-server
+    model_name: qwen3-1.7b
+    backend: llamacpp                  # MUST be llamacpp for prompt-append verification
+  target:
+    url: http://192.168.86.36:8090    # Points to RPC pool coordinator
+    model_name: qwen3-32b
+    backend: llamacpp
+```
+
+**Important:** The draft backend MUST be `llamacpp` (not `ollama`) for combined mode to work. Ollama falls back to text-match verification which provides no batch speedup — you'd get 1.4 tok/s instead of 5.4 tok/s.
+
 ## Environment Variables
 
 | Variable | Description |

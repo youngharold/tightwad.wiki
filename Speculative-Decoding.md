@@ -201,6 +201,56 @@ proxy:
 
 When `drafters:` is present, the single `draft:` field is ignored. When absent, single-drafter mode works as before.
 
+### Combined Mode — Speculation Over RPC Pool
+
+**The killer feature.** When a model is too large for any single machine, pool GPUs via RPC and use speculative decoding to overcome RPC's per-token latency. The draft model runs on any junk hardware (CPU, 2GB GPU) and the pooled target verifies 32 tokens per batch instead of generating one at a time.
+
+```
+ANY junk hardware (P400 2GB, GTX 770, laptop CPU)
+    │ runs Qwen3-1.7B, drafts 32 tokens (~30 tok/s)
+    │ sends token IDs (bytes, not megabytes)
+    ▼
+Tightwad Proxy (:8088)
+    │ sends draft to pool for BATCH verification
+    ▼
+RPC GPU Pool (4070+3060+2070+M2, running 32B)
+    │ verifies 32 tokens in ONE forward pass
+    │ 1 RPC round-trip for 32 tokens instead of 32 round-trips
+    ▼
+5+ tok/s instead of 3 tok/s
+```
+
+**Why this works:** RPC tensor-parallelism ships 100-300 MB per inference step. Autoregressive generation means paying that cost per token — 3 tok/s. With speculation, the draft model generates 32 tokens locally (no network), then the pool verifies all 32 in one batch forward pass — one RPC round-trip for 32 tokens instead of 32 round-trips for 32 tokens.
+
+**Requirements:**
+- Draft model must be **same family** as target (e.g., Qwen3-1.7B → Qwen3-32B)
+- Draft backend must be **llamacpp** (not Ollama) for prompt-append verification. Ollama falls back to text-match which provides NO batch speedup
+- Draft model can run on literally anything — 2GB GPU, laptop CPU, Raspberry Pi
+- Target is the RPC pool coordinator URL
+
+**Config:**
+```yaml
+proxy:
+  max_draft_tokens: 32
+  draft:
+    url: http://127.0.0.1:8081     # Any junk hardware running llama-server
+    model_name: qwen3-1.7b
+    backend: llamacpp               # CRITICAL: must be llamacpp, not ollama
+  target:
+    url: http://192.168.86.36:8090  # RPC pool coordinator
+    model_name: qwen3-32b
+    backend: llamacpp
+```
+
+**Tested results** (M4 CPU draft → 4-GPU RPC pool over WiFi):
+
+| Mode | Speed | Notes |
+|------|:-----:|-------|
+| RPC pool direct (autoregressive) | 3.0 tok/s | Each token = full RPC round-trip |
+| **RPC pool + speculation** | **5.4 tok/s** | 32 tokens verified per batch, 100% acceptance |
+| **Speedup** | **1.8x** | |
+| Desktop local only (no RPC) | 17.0 tok/s | For comparison |
+
 ### Edge + Datacenter
 
 Run the draft model on edge hardware for low latency. Route verification to a datacenter for accuracy. The user gets fast responses with datacenter-grade quality.
@@ -239,6 +289,7 @@ The sweet spot is **32** — fewer rounds reduce HTTP overhead, but too many dra
 | Qwen3-1.7B (Unraid CPU, Ollama) | Qwen3-32B (4070, llamacpp) | 68% | 0.14x | Text-match, no batch verification |
 | Qwen3-8B (2070, Ollama) | Qwen3-32B (4070, Ollama) | 60.9% | — | Text-match only |
 | **Multi-drafter (3 machines)** | **Qwen3-32B (4070, llamacpp)** | **100%** | — | **3 drafters racing in parallel** |
+| **Qwen3-1.7B (M4 CPU)** | **Qwen3-32B (4-GPU RPC pool)** | **100%** | **1.8x** | **Combined mode: speculation over pool** |
 | Cross-family (Qwen→Llama) | — | ~3% | — | Different tokenizers, not viable |
 
 **Key findings:**
@@ -246,6 +297,8 @@ The sweet spot is **32** — fewer rounds reduce HTTP overhead, but too many dra
 - `max_draft_tokens: 32` is the sweet spot for cross-machine setups
 - The 1.27x speedup was achieved with the 2070 on **WiFi** — LAN drafters should be even faster
 - Multi-drafter parallelism achieves 100% acceptance by racing the best candidate from N drafters
+- Combined mode (speculation over RPC pool) achieves 1.8x speedup over pool-only — making models that don't fit on one machine actually usable
+- **llamacpp backend is CRITICAL** for prompt-append verification. Ollama falls back to text-match which provides NO batch speedup (1.4 tok/s vs 5.4 tok/s)
 
 ## PID Management
 

@@ -1,6 +1,6 @@
 # Architecture
 
-Tightwad has two modes: **RPC Cluster** (tensor-parallel across machines) and **Speculative Decoding Proxy** (draft/verify across machines). They can run independently or together.
+Tightwad has three modes: **Speculative Decoding Proxy** (draft/verify across machines), **RPC Cluster** (tensor-parallel across machines), and **Combined Mode** (speculation over a pool — the killer feature). They can run independently or together.
 
 ## Speculative Decoding Proxy
 
@@ -21,6 +21,32 @@ Client → Tightwad Proxy (:8088) → Drafter 1 (GPU, llamacpp) ──┐
 ```
 
 All drafters race in parallel via `asyncio.wait(FIRST_COMPLETED)` with a short grace period (0.3s for llamacpp, 1s for ollama). Once the first drafter returns, stragglers get a brief window to finish — then remaining tasks are cancelled. The proxy picks the winner (preferring llamacpp backends with per-token logprobs, then most tokens) and sends it to the target for verification. No tensor data crosses the network — only token IDs (bytes). This is the preferred mode when the target model fits on a single machine.
+
+## Combined Mode — Speculation Over RPC Pool
+
+When a model is too large for any single machine, combine both modes: pool GPUs via RPC to run the large model, then use speculative decoding on top to overcome RPC's per-token latency.
+
+```
+ANY junk hardware (CPU, 2GB GPU)
+    │ runs Qwen3-1.7B draft (local, fast, no network)
+    │ sends token IDs (bytes)
+    ▼
+Tightwad Proxy (:8088)
+    │ sends draft to pool for BATCH verification
+    ▼
+RPC GPU Pool (:8090) — 4070+3060+2070+M2
+    │ verifies 32 tokens in ONE forward pass
+    │ 1 RPC round-trip for 32 tokens (not 32 round-trips)
+    ▼
+5.4 tok/s vs 3.0 tok/s pool-only (1.8x speedup)
+```
+
+**Why it works:** RPC autoregressive generation pays 100-300 MB network cost per token. With speculation, the draft generates 32 tokens locally (zero network), then the pool verifies all 32 in one batch — amortizing the RPC overhead over 32 tokens instead of 1.
+
+**Critical requirements:**
+- Draft must use **llamacpp** backend (not Ollama) — Ollama falls back to text-match which provides NO batch speedup
+- Draft must be **same model family** as target (e.g., Qwen3-1.7B → Qwen3-32B)
+- Target URL points to the **RPC pool coordinator**, not a single-machine server
 
 ## RPC Cluster
 
