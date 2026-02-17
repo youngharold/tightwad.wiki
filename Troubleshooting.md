@@ -1,5 +1,38 @@
 # Troubleshooting
 
+## Speculative Proxy Issues
+
+### Draft Always Fails / Falling Back to Target
+
+**Symptom:** `hydra proxy status` shows 0 rounds, proxy logs show "Draft failed, falling back to target".
+
+**Common causes:**
+1. **Wrong Ollama model name:** Ollama uses colons (`qwen3:8b`), not dashes (`qwen3-8b`). A wrong name returns 404 with `"model not found"` in the response body.
+2. **Draft server unreachable:** Check the URL in your config. Try `curl <draft-url>/api/generate -d '{"model":"qwen3:8b","prompt":"test","raw":true,"stream":false}'` manually.
+3. **Ollama thinking mode:** Qwen3 models on Ollama have thinking enabled by default. The proxy uses `raw: true` to bypass this. If you're using the `/v1/completions` endpoint directly, text may be empty because all tokens go to reasoning.
+
+### "Proxy already running" Error
+
+**Fix:** Delete stale PID file:
+```bash
+rm ~/.hydra/proxy.pid
+```
+
+### Chat Completions Return Empty Content
+
+**Cause:** The chat template is model-family specific. The default Qwen3 template (`<|im_start|>`) will produce garbage or empty output if the target model is from a different family (e.g., GLM, Llama). Use `/v1/completions` with raw prompts for cross-family setups, or ensure both draft and target are the same family.
+
+### Low Acceptance Rate
+
+**Possible fixes:**
+1. Use same-family models (Qwen3-8B → Qwen3-72B, not Qwen3 → GLM)
+2. Reduce `max_draft_tokens` — shorter drafts have higher acceptance rates
+3. For factual/deterministic prompts, acceptance is naturally higher than creative ones
+
+---
+
+## RPC Cluster Issues
+
 ## RPC Workers Show "down"
 
 **Symptom:** `hydra status` shows workers as down.

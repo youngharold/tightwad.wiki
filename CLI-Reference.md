@@ -10,7 +10,55 @@ hydra [OPTIONS] COMMAND
 |--------|-------------|
 | `-c, --config PATH` | Path to cluster.yaml (default: `configs/cluster.yaml` or `$HYDRA_CONFIG`) |
 
-## Commands
+## Speculative Decoding Proxy Commands
+
+### `hydra proxy start`
+
+Start the speculative decoding proxy server. Both draft and target servers must be running.
+
+```
+$ hydra proxy start
+Starting speculative decoding proxy...
+  Draft:  qwen3:8b @ http://192.168.86.250:11434
+  Target: qwen3:32b @ http://192.168.86.36:11434
+  Max draft tokens: 8
+  Listening on: 0.0.0.0:8088
+```
+
+The proxy runs in the foreground (uvicorn). PID is written to `~/.hydra/proxy.pid`.
+
+### `hydra proxy stop`
+
+Stop the speculative decoding proxy.
+
+```
+$ hydra proxy stop
+Proxy stopped.
+```
+
+### `hydra proxy status`
+
+Show draft/target server health and speculation stats.
+
+```
+$ hydra proxy status
+  ● Draft: qwen3:8b @ http://192.168.86.250:11434
+  ● Target: qwen3:32b @ http://192.168.86.36:11434
+
+              Speculation Stats
+┏━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━┓
+┃ Metric           ┃ Value     ┃
+┡━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━┩
+│ Rounds           │ 39        │
+│ Drafted          │ 1247      │
+│ Accepted         │ 759       │
+│ Acceptance rate  │ 60.9%     │
+│ Tokens/round     │ 33.5      │
+│ Uptime           │ 120s      │
+└──────────────────┴───────────┘
+```
+
+## RPC Cluster Commands
 
 ### `hydra status`
 
@@ -46,7 +94,7 @@ hydra start [-m MODEL]
 |--------|-------------|
 | `-m, --model NAME` | Model name from config (default: model with `default: true`) |
 
-**Prerequisites:** All `rpc-server` instances must be running on workers. The command will fail with an error listing unreachable workers.
+**Prerequisites:** All `rpc-server` instances must be running on workers.
 
 ### `hydra stop`
 

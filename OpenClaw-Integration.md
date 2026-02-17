@@ -1,6 +1,6 @@
 # OpenClaw Integration
 
-Once the Hydra cluster is running, register it as a provider in OpenClaw so agents can use the 70B+ models.
+Once the Hydra cluster or speculative proxy is running, register it as a provider in OpenClaw so agents can use the models.
 
 ## Provider Registration
 
@@ -9,6 +9,16 @@ Add to `~/.openclaw/openclaw.json` under `providers`:
 ```json
 "hydra": {
   "baseUrl": "http://<rocm-machine-ip>:8080/v1",
+  "apiKey": "no-key",
+  "api": "openai-completions"
+}
+```
+
+For the speculative decoding proxy:
+
+```json
+"hydra-proxy": {
+  "baseUrl": "http://127.0.0.1:8088/v1",
   "apiKey": "no-key",
   "api": "openai-completions"
 }
@@ -23,6 +33,16 @@ Add models under `models` (or `agents.defaults.models`):
   "id": "qwen3-72b",
   "name": "Qwen3 72B (Hydra Cluster)",
   "provider": "hydra"
+}
+```
+
+For the proxy (output quality = target model):
+
+```json
+"hydra-proxy/qwen3-32b": {
+  "id": "qwen3-32b",
+  "name": "Qwen3 32B (Speculative Proxy)",
+  "provider": "hydra-proxy"
 }
 ```
 

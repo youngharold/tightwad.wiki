@@ -1,6 +1,19 @@
 # Architecture
 
-## Overview
+Hydra has two modes: **RPC Cluster** (tensor-parallel across machines) and **Speculative Decoding Proxy** (draft/verify across machines). They can run independently or together.
+
+## Speculative Decoding Proxy
+
+See [[Speculative Decoding]] for full details. The proxy sits between the client and two inference servers, coordinating a draft→verify→accept loop that produces output identical to the target model but faster.
+
+```
+Client → Hydra Proxy (:8088) → Draft Server (small, fast model)
+                              → Target Server (large, accurate model)
+```
+
+No tensor data crosses the network — only token IDs (bytes). This is the preferred mode when the target model fits on a single machine.
+
+## RPC Cluster
 
 Hydra manages a llama.cpp inference cluster where one machine acts as **coordinator** (runs `llama-server`) and others act as **workers** (run `rpc-server`). The coordinator loads the model and distributes transformer layers across all GPUs — local and remote — based on VRAM proportions.
 
@@ -64,4 +77,9 @@ The llama.cpp RPC backend:
 
 ## PID Management
 
-The coordinator PID is stored at `~/.hydra/coordinator.pid`. The CLI checks this file for start/stop/status operations. If the process dies unexpectedly, the stale PID file is cleaned up automatically on the next `status` or `start` call.
+| Component | PID File |
+|-----------|----------|
+| RPC Coordinator | `~/.hydra/coordinator.pid` |
+| Speculative Proxy | `~/.hydra/proxy.pid` |
+
+Both can run simultaneously. The CLI checks PID files for start/stop/status operations. If a process dies unexpectedly, stale PID files are cleaned up automatically on the next command.

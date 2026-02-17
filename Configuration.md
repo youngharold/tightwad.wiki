@@ -1,6 +1,6 @@
 # Configuration
 
-Hydra reads its cluster topology from a YAML config file.
+Hydra reads its cluster topology and proxy settings from a YAML config file.
 
 ## Config Resolution
 
@@ -11,6 +11,26 @@ Hydra reads its cluster topology from a YAML config file.
 ## Full Reference
 
 ```yaml
+# ── Speculative Decoding Proxy ──────────────────────────────────
+
+proxy:
+  host: 0.0.0.0          # Bind address for proxy API
+  port: 8088              # Proxy API port
+  max_draft_tokens: 8     # Tokens to draft per round (default: 8)
+  fallback_on_draft_failure: true  # Forward to target if draft is down
+
+  draft:
+    url: http://192.168.86.250:11434   # Draft server URL
+    model_name: qwen3:8b               # Model name (display + Ollama routing)
+    backend: ollama                     # "ollama" or "llamacpp"
+
+  target:
+    url: http://192.168.86.36:11434    # Target server URL
+    model_name: qwen3:32b
+    backend: ollama
+
+# ── RPC Cluster ─────────────────────────────────────────────────
+
 # Coordinator — the machine running llama-server
 coordinator:
   host: 0.0.0.0        # Bind address for the API
@@ -33,7 +53,7 @@ workers:
         vram_gb: 12
         rpc_port: 50053
 
-# Models available for loading
+# Models available for loading (RPC cluster)
 models:
   qwen3-72b:                 # Model identifier (used with hydra start -m)
     path: /models/Qwen3-72B-Q4_K_M.gguf
@@ -48,13 +68,35 @@ models:
     predict: 4096
     flash_attn: true
 
-# Binary paths
+# Binary paths (RPC cluster)
 binaries:
   coordinator: /usr/local/bin/llama-server
   rpc_server: rpc-server.exe
 ```
 
-## Key Fields
+## Proxy Config
+
+The `proxy` section is optional. If omitted, `hydra proxy` commands will show an error and the RPC cluster commands work as before.
+
+### `proxy.draft` / `proxy.target`
+
+Each server endpoint has:
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `url` | Yes | Full URL including port (e.g., `http://192.168.86.250:11434`) |
+| `model_name` | Yes | Model identifier. For Ollama, use the exact tag (`qwen3:8b`, not `qwen3-8b`) |
+| `backend` | No | `"ollama"` or `"llamacpp"` (default: `"llamacpp"`) |
+
+### `proxy.max_draft_tokens`
+
+Number of tokens the draft model generates per speculation round. Higher values mean more potential speedup but lower acceptance rates if the models diverge. Default: 8.
+
+### `proxy.fallback_on_draft_failure`
+
+When `true` (default), the proxy forwards requests directly to the target if the draft server is unreachable. The proxy stays up but runs at target-only speed.
+
+## RPC Cluster Config
 
 ### `coordinator.gpus[].vram_gb`
 
@@ -73,8 +115,6 @@ Absolute path to the GGUF file **on the coordinator machine**. Workers don't nee
 Mark one model as `default: true`. This is loaded when running `hydra start` without `-m`.
 
 ## Multiple Workers
-
-You can add multiple worker machines:
 
 ```yaml
 workers:
