@@ -87,6 +87,25 @@ $ tightwad proxy status
   ● Target: qwen3-32b @ http://192.168.86.36:8080
 ```
 
+### `tightwad chat`
+
+Interactive chat with the proxy. Also available as a browser UI at `http://localhost:8088`.
+
+```
+$ tightwad chat
+Speculative mode: proxy @ :8088 -> qwen3-32b
+Type your message and press Enter. Ctrl+C to quit.
+
+You: What is the capital of France?
+AI: The capital of France is Paris.
+```
+
+| Option | Description |
+|--------|-------------|
+| `--direct` | Bypass proxy, chat directly with target (for A/B speed comparison) |
+
+The `--direct` flag is useful for comparing speculative decoding speed against direct target inference.
+
 ## RPC Cluster Commands
 
 ### `tightwad status`

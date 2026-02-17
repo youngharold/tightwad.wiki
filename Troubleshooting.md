@@ -99,6 +99,53 @@ rm ~/.tightwad/coordinator.pid
 2. Rebuild both from the same commit
 3. The RPC protocol is not versioned — mismatched builds will fail silently
 
+## Mac rpc-server Exposes Two Devices
+
+**Symptom:** Coordinator sees 5 devices when you expect 4. The Mac shows up as two RPC entries (RPC0 and RPC1) at the same address. Tensor split gets applied to the wrong number of devices.
+
+**Cause:** macOS rpc-server exposes both Metal GPU and CPU as separate backends by default.
+
+**Fix:** Restrict to Metal only with `--device MTL0`:
+```bash
+rpc-server --host 0.0.0.0 --port 50052 --device MTL0
+```
+
+To see available device names, start without `--device` — it will list them (e.g., `MTL0`, `BLAS`, `CPU`).
+
+## Coordinator Hangs During Loading — RPC Worker Not Connected
+
+**Symptom:** `llama-server` starts but hangs at model loading. RAM usage stays low (~170MB). One or more RPC workers never connect.
+
+**Checks:**
+1. Is the rpc-server process actually running and listening? Check with `netstat -an | findstr 50052` (Windows) or `lsof -i :50052` (macOS/Linux)
+2. Can you TCP connect from the coordinator machine? `nc -zv <worker-ip> 50052`
+3. **Version mismatch:** If coordinator's llama-server is a different build than the worker's rpc-server, it will hang silently. Ensure all binaries are from the same release.
+4. **Windows firewall:** You may need both a port rule AND a program rule. The port rule alone may not be sufficient.
+5. **macOS firewall:** `rpc-server` must be explicitly allowed. If launched via SSH, the user never sees the "Allow" dialog. Use `socketfilterfw --add` and `--unblockapp` (requires sudo).
+
+## Tensor Allocation Failure (alloc_tensor_range)
+
+**Symptom:** `alloc_tensor_range: failed to allocate RPC0[...] buffer of size XXXXX`
+
+**Cause:** The coordinator tried to allocate more VRAM than a worker has. Common when:
+- A Mac rpc-server registered as 2 devices (see above), so tensor split values got shifted
+- An RPC worker was down during startup, so its share got redistributed to other devices
+- `vram_gb` in cluster.yaml overstates the actual available memory
+
+**Fix:**
+1. Ensure all RPC workers are up and reachable BEFORE starting the coordinator
+2. Use `--device MTL0` on Mac workers
+3. Set `vram_gb` to `recommendedMaxWorkingSetSize` for Apple Silicon (shown at rpc-server startup)
+4. Recalculate `--tensor-split` proportionally to actual available VRAM
+
+## High System RAM Usage on Coordinator During Loading
+
+**Symptom:** Coordinator machine's system RAM fills up while loading a model across RPC workers.
+
+**Cause:** `llama-server` memory-maps (mmap) the entire GGUF file into system RAM before distributing tensor data to RPC workers over the network. A 40GB model will temporarily consume ~40GB of RAM on the coordinator, even though most of it will be sent to remote GPUs.
+
+**Mitigation:** This is expected behavior during loading. RAM usage should stabilize after loading completes. Ensure the coordinator has enough system RAM for the full model file size, plus some headroom for the OS and KV cache.
+
 ## ROCm Build Fails
 
 **Common issues:**

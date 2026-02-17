@@ -1,73 +1,72 @@
 # Hardware Setup
 
-## Prerequisites
+## Quick Start: Pre-built Binaries
 
-- llama.cpp source: https://github.com/ggml-org/llama.cpp
-- CMake 3.17+
-- CUDA Toolkit (workers with NVIDIA GPUs)
-- ROCm 6.x (coordinator with AMD GPUs)
+The fastest way to get started. Download matching `rpc-server` and `llama-server` from the **same** [llama.cpp release](https://github.com/ggml-org/llama.cpp/releases).
 
-## Worker Setup (CUDA — Windows)
+| Platform | Asset name | Key binary |
+|----------|-----------|------------|
+| Windows CUDA | `llama-b8079-bin-win-cuda-cu12.2.0-x64.zip` | `rpc-server.exe`, `llama-server.exe` |
+| macOS ARM | `llama-b8079-bin-macos-arm64.tar.gz` | `rpc-server`, `llama-server` |
+| Linux ROCm | Build from source (see below) | `rpc-server`, `llama-server` |
 
-The worker machine runs `rpc-server`, one instance per GPU.
+**Critical:** All binaries must be from the **same release**. Version mismatches cause silent failures — the coordinator will hang during model loading with no error message.
 
-### Build
+## Worker Setup
 
-```bash
-git clone https://github.com/ggml-org/llama.cpp.git
-cd llama.cpp
-cmake -B build -DGGML_CUDA=ON -DGGML_RPC=ON
-cmake --build build --config Release
+Workers run `rpc-server` to expose their GPU over the network.
+
+### Windows (CUDA)
+
+```powershell
+# Extract the release zip to C:\llama\
+# Start rpc-server:
+C:\llama\rpc-server.exe --host 0.0.0.0 --port 50052
 ```
 
-Both `-DGGML_CUDA=ON` and `-DGGML_RPC=ON` are required. CUDA handles local GPU compute, RPC enables the network server.
-
-### Run
-
-Start one `rpc-server` per GPU on separate ports:
-
-```bash
-# GPU 0 (RTX 4070 Ti Super)
-build\bin\rpc-server.exe -p 50052
-
-# GPU 1 (RTX 3060)
-build\bin\rpc-server.exe -p 50053
+**Firewall:** Add both a port rule and a program rule:
+```powershell
+New-NetFirewallRule -DisplayName 'llama-rpc-port' -Direction Inbound -Protocol TCP -LocalPort 50052 -Action Allow
+New-NetFirewallRule -DisplayName 'llama-rpc-exe' -Direction Inbound -Program 'C:\llama\rpc-server.exe' -Action Allow
 ```
 
-Each `rpc-server` auto-detects and binds to the next available CUDA device in order.
-
-### Install as Windows Services (NSSM)
-
-For persistent operation:
-
-```bash
-nssm install tightwad-rpc-50052 C:\path\to\rpc-server.exe -p 50052
-nssm install tightwad-rpc-50053 C:\path\to\rpc-server.exe -p 50053
-nssm start tightwad-rpc-50052
-nssm start tightwad-rpc-50053
+**Multi-GPU workers:** Start one `rpc-server` per GPU on separate ports:
+```powershell
+# GPU 0
+CUDA_VISIBLE_DEVICES=0 C:\llama\rpc-server.exe --host 0.0.0.0 --port 50052
+# GPU 1
+CUDA_VISIBLE_DEVICES=1 C:\llama\rpc-server.exe --host 0.0.0.0 --port 50053
 ```
 
-### Bootstrap Script
-
-Or use the provided script (from WSL or Git Bash):
-
-```bash
-./scripts/install-worker.sh ~/llama.cpp
+**As a Windows service (NSSM):**
+```powershell
+nssm install tightwad-rpc C:\llama\rpc-server.exe --host 0.0.0.0 --port 50052
+nssm start tightwad-rpc
 ```
 
-## Coordinator Setup (ROCm — Ubuntu)
-
-The coordinator runs `llama-server` which loads the model and connects to remote workers.
-
-### Install ROCm
-
-Follow the [official guide](https://rocm.docs.amd.com/projects/install-on-linux/en/latest/). Verify with:
+### macOS (Metal)
 
 ```bash
-rocminfo | grep "Marketing Name"
+# Extract the release tarball
+tar xzf llama-b8079-bin-macos-arm64.tar.gz -C ~/llama-server/
+
+# IMPORTANT: Restrict to Metal GPU only
+# Without --device MTL0, macOS exposes Metal + CPU as TWO devices,
+# which breaks tensor split calculations on the coordinator
+~/llama-server/rpc-server --host 0.0.0.0 --port 50052 --device MTL0
 ```
 
-### Build
+**Firewall:** macOS application firewall blocks unsigned binaries launched without a GUI prompt (e.g., via SSH). Fix:
+```bash
+sudo /usr/libexec/ApplicationFirewall/socketfilterfw --add ~/llama-server/rpc-server
+sudo /usr/libexec/ApplicationFirewall/socketfilterfw --unblockapp ~/llama-server/rpc-server
+```
+
+Or go to System Settings → Network → Firewall → Options and add `rpc-server`.
+
+**Apple Silicon VRAM:** Use `recommendedMaxWorkingSetSize` (shown at rpc-server startup, e.g., `11453 MiB` for M2 16GB) for the `vram_gb` value in cluster.yaml, not total system RAM.
+
+### Linux (ROCm)
 
 ```bash
 git clone https://github.com/ggml-org/llama.cpp.git
@@ -78,56 +77,100 @@ cmake -B build \
     -DAMDGPU_TARGETS=gfx1100 \
     -DCMAKE_BUILD_TYPE=Release
 cmake --build build --config Release -j$(nproc)
-sudo cp build/bin/llama-server /usr/local/bin/
+
+# Start rpc-server
+./build/bin/rpc-server --host 0.0.0.0 --port 50052
 ```
 
-`gfx1100` is the target for RX 7900 XTX/XT. Check yours with `rocminfo`.
+`gfx1100` = RX 7900 XTX/XT. Check yours with `rocminfo | grep gfx`.
 
-### Bootstrap Script
+### Linux (CUDA)
 
 ```bash
-./scripts/install-coordinator.sh ~/llama.cpp
+cmake -B build -DGGML_CUDA=ON -DGGML_RPC=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release -j$(nproc)
+./build/bin/rpc-server --host 0.0.0.0 --port 50052
+```
+
+## Coordinator Setup
+
+The coordinator machine runs `llama-server` with `--rpc` flags pointing to all workers.
+
+```bash
+llama-server -m /path/to/model.gguf \
+  --host 0.0.0.0 --port 8090 \
+  -ngl 999 \
+  --rpc 192.168.1.20:50052,192.168.1.30:50052 \
+  --tensor-split 0.34,0.26,0.17,0.23 \
+  --flash-attn --jinja \
+  --ctx-size 8192 -n 4096
+```
+
+**Tensor split order:** Coordinator local GPUs first (in CUDA device order), then RPC workers in the order listed in `--rpc`.
+
+### Example: 4-GPU Pool
+
+```
+Desktop (coordinator):  4070 Ti Super (16GB) + 3060 (12GB) = local
+XPS (rpc-server):       2070 (8GB) = RPC worker
+MacBook (rpc-server):   M2 Metal (11GB) = RPC worker
+
+Total: 47GB → fits Llama 3.3 70B Q4_K_M (~40GB)
+
+--tensor-split 0.34,0.26,0.17,0.23
+                ^^^^  ^^^^  ^^^^  ^^^^
+               4070  3060  2070   M2
 ```
 
 ## Verification
 
-### Test Worker Connectivity
+### 1. Check RPC Workers
 
-From the coordinator machine:
-
+From any machine:
 ```bash
-# TCP check
-nc -zv 192.168.86.36 50052
-nc -zv 192.168.86.36 50053
+# TCP connectivity test
+nc -zv 192.168.1.20 50052
+nc -zv 192.168.1.30 50052
 
-# Or use Tightwad
+# Or use Tightwad CLI
 tightwad status
 ```
 
-### Test Cross-Vendor RPC
+### 2. Watch Coordinator Logs
 
-Small model test before committing to a 70B:
-
-```bash
-llama-cli -m small-model.gguf -ngl 99 \
-    --rpc 192.168.86.36:50052 \
-    -p "Hello world"
+Successful startup shows tensor distribution across all devices:
+```
+rpc_connect: connected to 192.168.1.20:50052
+rpc_connect: connected to 192.168.1.30:50052
+load_tensors: buffer CUDA0 = 13456 MiB
+load_tensors: buffer CUDA1 = 10234 MiB
+load_tensors: buffer RPC[192.168.1.20:50052] = 6789 MiB
+load_tensors: buffer RPC[192.168.1.30:50052] = 9123 MiB
 ```
 
-If tokens generate, cross-vendor RPC is working.
+If any RPC buffer is missing, that worker wasn't connected.
 
-## GPU Assignment
-
-`rpc-server` binds to CUDA devices in order. If you need specific GPU assignment on a multi-GPU worker:
+### 3. Test a Request
 
 ```bash
-# Force GPU 0
-CUDA_VISIBLE_DEVICES=0 rpc-server.exe -p 50052
-
-# Force GPU 1
-CUDA_VISIBLE_DEVICES=1 rpc-server.exe -p 50053
+curl http://localhost:8090/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"messages": [{"role": "user", "content": "Hello"}], "max_tokens": 50}'
 ```
 
 ## Coexistence with Existing Services
 
-The Windows desktop currently runs GLM-4.7-Flash via llama-server on port 8080. The `rpc-server` instances use different ports (50052/50053) and don't conflict. However, GPU memory is shared — running both simultaneously may require reducing context sizes.
+The `rpc-server` uses port 50052 by default. This doesn't conflict with:
+- Ollama (11434)
+- Existing llama-server instances (8080, 8081, etc.)
+
+However, GPU memory is shared. If a machine runs both Ollama and rpc-server, the coordinator may fail to allocate tensors. Either stop Ollama first or reduce that GPU's `vram_gb` in cluster.yaml.
+
+## Loading Time
+
+Initial model loading transfers tensor data over WiFi/Ethernet to each worker. For a 40GB model with 40% remote:
+- **Gigabit Ethernet:** ~2-3 minutes
+- **WiFi (802.11ac):** ~5-10 minutes
+- **2.5GbE:** ~1 minute
+
+This is a one-time cost per startup. Inference traffic is much lighter.

@@ -20,7 +20,7 @@ Client → Tightwad Proxy (:8088) → Drafter 1 (GPU, llamacpp) ──┐
                               → Target Server (large model)
 ```
 
-All drafters race in parallel via `asyncio.gather`. The proxy picks the winner (most tokens with logprobs) and sends it to the target for verification. No tensor data crosses the network — only token IDs (bytes). This is the preferred mode when the target model fits on a single machine.
+All drafters race in parallel via `asyncio.wait(FIRST_COMPLETED)` with a short grace period (0.3s for llamacpp, 1s for ollama). Once the first drafter returns, stragglers get a brief window to finish — then remaining tasks are cancelled. The proxy picks the winner (preferring llamacpp backends with per-token logprobs, then most tokens) and sends it to the target for verification. No tensor data crosses the network — only token IDs (bytes). This is the preferred mode when the target model fits on a single machine.
 
 ## RPC Cluster
 
@@ -55,30 +55,49 @@ The coordinator should be the machine with the most VRAM because:
 - **Prompt processing is bandwidth-heavy** — the coordinator processes prompts through local layers first, only sending intermediate tensors to remote GPUs for their assigned layers
 - **Token generation is lighter on bandwidth** — once the KV cache is populated, per-token network traffic is smaller
 
-In our topology, the ROCm machine has 48GB (2x 7900 XTX) vs 28GB on the Windows desktop, so the ROCm machine coordinates.
+In a homelab topology, the machine with the most VRAM should coordinate. For example, a desktop with RTX 4070 Ti Super + RTX 3060 (28GB combined) coordinates while an XPS with RTX 2070 (8GB) and a MacBook Air M2 (11GB Metal) act as RPC workers.
 
 ## Tensor Split Calculation
 
 Tightwad auto-calculates split ratios from VRAM:
 
+**Example: 4-GPU pool across 3 machines**
+
 | GPU | VRAM | Ratio |
 |-----|------|-------|
-| 7900 XTX #0 | 24 GB | 0.32 |
-| 7900 XTX #1 | 24 GB | 0.32 |
-| RTX 4070 Ti Super | 16 GB | 0.21 |
-| RTX 3060 | 12 GB | 0.16 |
-| **Total** | **76 GB** | **1.00** |
+| RTX 4070 Ti Super (coordinator) | 16 GB | 0.34 |
+| RTX 3060 (coordinator) | 12 GB | 0.26 |
+| RTX 2070 (XPS, RPC) | 8 GB | 0.17 |
+| Apple M2 Metal (Mac, RPC) | 11 GB | 0.23 |
+| **Total** | **47 GB** | **1.00** |
 
-This means ~64% of layers stay on the coordinator (local) and ~36% go over the network.
+This means ~60% of layers stay on the coordinator (local) and ~40% go over the network.
+
+### Apple Silicon VRAM
+
+For Mac rpc-servers, use `recommendedMaxWorkingSetSize` (shown at rpc-server startup) rather than total unified memory. An M2 with 16GB RAM reports ~11GB available for Metal. Using the full 16GB will cause allocation failures.
 
 ## RPC Protocol
 
 The llama.cpp RPC backend:
 
 - Serializes individual GGML tensor operations (matmul, softmax, etc.) over TCP
-- Each `rpc-server` instance manages one GPU
+- Each `rpc-server` instance manages one or more devices — use `--device` to restrict which are exposed
 - The protocol is vendor-agnostic — the coordinator doesn't care if a worker uses CUDA, HIP, or Metal
 - Memory allocation, data transfer, and compute are all handled transparently
+- **Version matching is critical** — coordinator and all rpc-servers must be the exact same llama.cpp build. Mismatched versions fail silently (no error, tensors just don't distribute)
+
+## Mac rpc-server Gotcha: Dual Device
+
+By default, macOS rpc-server exposes **two** backends: Metal GPU and CPU. This registers as two RPC devices on the coordinator, throwing off `--tensor-split` calculations.
+
+**Fix:** Use `--device MTL0` to expose only the Metal GPU:
+
+```bash
+rpc-server --host 0.0.0.0 --port 50052 --device MTL0
+```
+
+Run `rpc-server --help` or start without `--device` to see the "No devices found" error which lists available device names (e.g., `MTL0`, `BLAS`, `CPU`).
 
 ## Model Hot-Swap
 
