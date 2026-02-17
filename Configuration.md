@@ -19,10 +19,23 @@ proxy:
   max_draft_tokens: 8     # Tokens to draft per round (default: 8)
   fallback_on_draft_failure: true  # Forward to target if draft is down
 
+  # Single drafter (used when drafters: is absent)
   draft:
     url: http://192.168.86.250:11434   # Draft server URL
     model_name: qwen3:8b               # Model name (display + Ollama routing)
     backend: ollama                     # "ollama" or "llamacpp"
+
+  # Multi-drafter parallelism (overrides draft: when present)
+  drafters:
+    - url: http://192.168.86.250:8081
+      model_name: qwen3-8b
+      backend: llamacpp
+    - url: http://192.168.86.28:8081
+      model_name: qwen3-1.7b
+      backend: llamacpp
+    - url: http://192.168.86.86:11434
+      model_name: qwen3:1.7b
+      backend: ollama
 
   target:
     url: http://192.168.86.36:11434    # Target server URL
@@ -87,6 +100,12 @@ Each server endpoint has:
 | `url` | Yes | Full URL including port (e.g., `http://192.168.86.250:11434`) |
 | `model_name` | Yes | Model identifier. For Ollama, use the exact tag (`qwen3:8b`, not `qwen3-8b`) |
 | `backend` | No | `"ollama"` or `"llamacpp"` (default: `"llamacpp"`) |
+
+### `proxy.drafters`
+
+Optional list of server endpoints for multi-drafter parallelism. When present, `draft:` is ignored. All drafters race in parallel each round — the proxy picks the best candidate (preferring llamacpp backends with per-token logprobs).
+
+Each entry has the same fields as `draft:` (`url`, `model_name`, `backend`).
 
 ### `proxy.max_draft_tokens`
 

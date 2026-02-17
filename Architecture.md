@@ -4,14 +4,23 @@ Tightwad has two modes: **RPC Cluster** (tensor-parallel across machines) and **
 
 ## Speculative Decoding Proxy
 
-See [[Speculative Decoding]] for full details. The proxy sits between the client and two inference servers, coordinating a draft→verify→accept loop that produces output identical to the target model but faster.
+See [[Speculative Decoding]] for full details. The proxy sits between the client and inference servers, coordinating a draft→verify→accept loop that produces output identical to the target model but faster.
 
+**Single-drafter mode:**
 ```
 Client → Tightwad Proxy (:8088) → Draft Server (small, fast model)
                               → Target Server (large, accurate model)
 ```
 
-No tensor data crosses the network — only token IDs (bytes). This is the preferred mode when the target model fits on a single machine.
+**Multi-drafter mode:**
+```
+Client → Tightwad Proxy (:8088) → Drafter 1 (GPU, llamacpp) ──┐
+                              → Drafter 2 (CPU, llamacpp) ──┼→ Pick best → Target verifies
+                              → Drafter 3 (CPU, ollama)   ──┘
+                              → Target Server (large model)
+```
+
+All drafters race in parallel via `asyncio.gather`. The proxy picks the winner (most tokens with logprobs) and sends it to the target for verification. No tensor data crosses the network — only token IDs (bytes). This is the preferred mode when the target model fits on a single machine.
 
 ## RPC Cluster
 

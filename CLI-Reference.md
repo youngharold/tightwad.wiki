@@ -16,12 +16,26 @@ tightwad [OPTIONS] COMMAND
 
 Start the speculative decoding proxy server. Both draft and target servers must be running.
 
+**Single-drafter:**
 ```
 $ tightwad proxy start
 Starting speculative decoding proxy...
-  Draft:  qwen3:8b @ http://192.168.86.250:11434
-  Target: qwen3:32b @ http://192.168.86.36:11434
-  Max draft tokens: 8
+  Draft:  qwen3-8b @ http://192.168.86.250:8081
+  Target: qwen3-32b @ http://192.168.86.36:8080
+  Max draft tokens: 32
+  Listening on: 0.0.0.0:8088
+```
+
+**Multi-drafter:**
+```
+$ tightwad proxy start
+Starting speculative decoding proxy...
+  Drafters (3):
+    - qwen3-8b @ http://192.168.86.250:8081 (llamacpp)
+    - qwen3-1.7b @ http://192.168.86.28:8081 (llamacpp)
+    - qwen3:1.7b @ http://192.168.86.86:11434 (ollama)
+  Target: qwen3-32b @ http://192.168.86.36:8080
+  Max draft tokens: 32
   Listening on: 0.0.0.0:8088
 ```
 
@@ -38,12 +52,13 @@ Proxy stopped.
 
 ### `tightwad proxy status`
 
-Show draft/target server health and speculation stats.
+Show server health, drafter wins, and speculation stats.
 
+**Single-drafter:**
 ```
 $ tightwad proxy status
-  ● Draft: qwen3:8b @ http://192.168.86.250:11434
-  ● Target: qwen3:32b @ http://192.168.86.36:11434
+  ● Draft: qwen3-8b @ http://192.168.86.250:8081
+  ● Target: qwen3-32b @ http://192.168.86.36:8080
 
               Speculation Stats
 ┏━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━┓
@@ -56,6 +71,20 @@ $ tightwad proxy status
 │ Tokens/round     │ 33.5      │
 │ Uptime           │ 120s      │
 └──────────────────┴───────────┘
+```
+
+**Multi-drafter:**
+```
+$ tightwad proxy status
+  Drafters:
+┏━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━┳━━━━━━┓
+┃ Model       ┃ URL                           ┃ Backend ┃ Health ┃ Wins ┃
+┡━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━╇━━━━━━┩
+│ qwen3-8b    │ http://192.168.86.250:8081    │ llamacpp│ alive  │ 6    │
+│ qwen3-1.7b  │ http://192.168.86.28:8081     │ llamacpp│ alive  │ 4    │
+│ qwen3:1.7b  │ http://192.168.86.86:11434    │ ollama  │ alive  │ 0    │
+└─────────────┴───────────────────────────────┴─────────┴────────┴──────┘
+  ● Target: qwen3-32b @ http://192.168.86.36:8080
 ```
 
 ## RPC Cluster Commands

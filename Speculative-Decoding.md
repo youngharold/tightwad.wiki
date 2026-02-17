@@ -109,10 +109,11 @@ All POST endpoints support `stream: true` for SSE streaming.
 
 ### Status Response
 
+**Single-drafter mode:**
 ```json
 {
-  "draft": {"url": "...", "model": "qwen3:8b", "health": {"alive": true}},
-  "target": {"url": "...", "model": "qwen3:32b", "health": {"alive": true}},
+  "draft": {"url": "...", "model": "qwen3-8b", "health": {"alive": true}},
+  "target": {"url": "...", "model": "qwen3-32b", "health": {"alive": true}},
   "stats": {
     "total_rounds": 39,
     "total_drafted": 1247,
@@ -121,6 +122,19 @@ All POST endpoints support `stream: true` for SSE streaming.
     "effective_tokens_per_round": 33.5,
     "uptime_seconds": 120.0
   }
+}
+```
+
+**Multi-drafter mode:**
+```json
+{
+  "target": {"url": "...", "model": "qwen3-32b", "health": {"alive": true}},
+  "drafters": [
+    {"url": "http://192.168.86.250:8081", "model": "qwen3-8b", "backend": "llamacpp", "health": {"alive": true}, "wins": 6},
+    {"url": "http://192.168.86.28:8081", "model": "qwen3-1.7b", "backend": "llamacpp", "health": {"alive": true}, "wins": 4},
+    {"url": "http://192.168.86.86:11434", "model": "qwen3:1.7b", "backend": "ollama", "health": {"alive": true}, "wins": 0}
+  ],
+  "stats": { ... }
 }
 ```
 
@@ -142,15 +156,50 @@ Draft locally, verify via a cloud API (OpenRouter, Together, any OpenAI-compatib
 
 Run a tiny model (0.6B-1.7B) on CPU/RAM with no GPU needed, verify on GPU. Turns every idle CPU into usable inference compute. Tested: Qwen3-1.7B at 15-33 tok/s on consumer CPUs.
 
-### Multi-Drafter Parallelism (planned)
+### Multi-Drafter Parallelism
 
-Multiple CPUs each run a draft model in parallel. The GPU target picks the best (longest-matching) candidate and verifies it. Mimics datacenter topology where idle CPUs are abundant and GPUs are scarce:
+Multiple machines each run a draft model in parallel. The proxy picks the best candidate and the GPU target verifies it. All drafters race simultaneously via `asyncio.gather` — the fastest drafter with the best output wins.
 
 ```
-CPU 1 (server) ──► draft 32 tokens ──┐
-CPU 2 (laptop) ──► draft 32 tokens ──┼──► GPU Target verifies best
-CPU 3 (desktop)──► draft 32 tokens ──┘    (single forward pass)
+XPS 2070 GPU  ──► draft 32 tokens (llamacpp) ──┐
+M2 Mac CPU    ──► draft 32 tokens (llamacpp) ──┼──► Proxy picks best ──► GPU Target verifies
+Unraid CPU    ──► draft 32 tokens (ollama)   ──┘    (single forward pass)
 ```
+
+**Winner selection priority:**
+1. Has per-token logprobs (llamacpp with multiple tokens) — enables batch verification
+2. Most tokens generated
+3. Longest total text
+4. Highest mean logprob (tiebreaker)
+
+Ollama drafters are deprioritized because they return one text blob without per-token IDs, forcing text-match fallback.
+
+**Tested results** (3 drafters → Qwen3-32B on 4070):
+- 100% acceptance rate across 10 rounds (320/320 tokens)
+- 33 tokens/round (32 + bonus)
+- XPS qwen3-8b won 60% of rounds, M2 qwen3-1.7b won 40%
+- Ollama drafter: 0 wins (correctly deprioritized)
+
+**Config:**
+```yaml
+proxy:
+  drafters:
+    - url: http://192.168.86.250:8081
+      model_name: qwen3-8b
+      backend: llamacpp
+    - url: http://192.168.86.28:8081
+      model_name: qwen3-1.7b
+      backend: llamacpp
+    - url: http://192.168.86.86:11434
+      model_name: qwen3:1.7b
+      backend: ollama
+  target:
+    url: http://192.168.86.36:8080
+    model_name: qwen3-32b
+    backend: llamacpp
+```
+
+When `drafters:` is present, the single `draft:` field is ignored. When absent, single-drafter mode works as before.
 
 ### Edge + Datacenter
 
@@ -189,13 +238,14 @@ The sweet spot is **32** — fewer rounds reduce HTTP overhead, but too many dra
 | Qwen3-1.7B (M4 CPU, llamacpp) | Qwen3-32B (4070, llamacpp) | 68% | 0.80x | CPU draft, needs higher draft count |
 | Qwen3-1.7B (Unraid CPU, Ollama) | Qwen3-32B (4070, llamacpp) | 68% | 0.14x | Text-match, no batch verification |
 | Qwen3-8B (2070, Ollama) | Qwen3-32B (4070, Ollama) | 60.9% | — | Text-match only |
+| **Multi-drafter (3 machines)** | **Qwen3-32B (4070, llamacpp)** | **100%** | — | **3 drafters racing in parallel** |
 | Cross-family (Qwen→Llama) | — | ~3% | — | Different tokenizers, not viable |
 
 **Key findings:**
 - Same-family model pairs are critical (73% vs 3% cross-family)
 - `max_draft_tokens: 32` is the sweet spot for cross-machine setups
 - The 1.27x speedup was achieved with the 2070 on **WiFi** — LAN drafters should be even faster
-- CPU drafting works but needs higher draft token counts or multi-drafter parallelism to achieve speedup
+- Multi-drafter parallelism achieves 100% acceptance by racing the best candidate from N drafters
 
 ## PID Management
 
@@ -213,7 +263,10 @@ tightwad/
 │
 └── proxy.py         # Async server
     ├── SpeculativeProxy       # Draft/verify/accept loop
-    ├── ProxyStats             # Acceptance rate tracking
+    │   ├── draft_tokens()           # Single-drafter drafting
+    │   ├── draft_tokens_parallel()  # Multi-drafter racing (asyncio.gather)
+    │   └── _draft_from_endpoint()   # Per-endpoint draft (llamacpp or ollama)
+    ├── ProxyStats             # Acceptance rate + drafter win tracking
     ├── apply_chat_template()  # Qwen3 chat format
     └── create_app()           # Starlette app factory
 ```
