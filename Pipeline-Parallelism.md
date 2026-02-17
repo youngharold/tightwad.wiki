@@ -86,6 +86,25 @@ Workers need `ssh_user` and `model_dir` in config. Transfers run in parallel via
 
 ## Speculation Over the Pool
 
-Once the Unraid coordinator is running with RPC workers, layer the speculative decoding proxy on top for the full Combined Mode experience. See [[Architecture#Combined Mode]] and [[Speculative Decoding]] for details.
+Once the coordinator is running with RPC workers, layer the speculative decoding proxy on top for the full Combined Mode experience. See [[Architecture#Combined Mode]] and [[Speculative Decoding]] for details.
 
-The draft model runs on any junk hardware (even the P400 or a laptop CPU), while the target URL points to the Unraid coordinator. The proxy converts serial autoregressive generation into batch verification, amortizing RPC overhead over 32 tokens per round-trip.
+### Benchmark Results (2026-02-17)
+
+Llama 3.1 8B (M4 Metal draft) → Llama 3.3 70B (4-GPU RPC pool: 4070+3060+2070+M2, 52GB VRAM):
+
+| Mode | Tokens | Time | Speed |
+|------|:------:|:----:|:-----:|
+| RPC pool direct (autoregressive) | 512 | 231s | 2.2 tok/s |
+| **RPC pool + speculation** | **519** | **127s** | **4.1 tok/s** |
+| **Speedup** | | | **1.86x** |
+
+100% acceptance rate, 33 tokens/round, 6 verification rounds for 519 tokens.
+
+### Critical: Same-Family Drafting Required
+
+| Draft → Target | Acceptance | Result |
+|---|---|---|
+| Llama 3.2 3B → Llama 3.3 70B | 1.6% | 0.1 tok/s (10x **slower**) |
+| **Llama 3.1 8B → Llama 3.3 70B** | **100%** | **4.1 tok/s (1.86x faster)** |
+
+Llama 3.2 (1B/3B) has a different architecture from Llama 3.1/3.3 despite sharing a tokenizer. Same tokenizer is necessary but not sufficient — the models must share the same architecture for high acceptance.
