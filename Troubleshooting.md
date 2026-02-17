@@ -4,7 +4,7 @@
 
 ### Draft Always Fails / Falling Back to Target
 
-**Symptom:** `hydra proxy status` shows 0 rounds, proxy logs show "Draft failed, falling back to target".
+**Symptom:** `tightwad proxy status` shows 0 rounds, proxy logs show "Draft failed, falling back to target".
 
 **Common causes:**
 1. **Wrong Ollama model name:** Ollama uses colons (`qwen3:8b`), not dashes (`qwen3-8b`). A wrong name returns 404 with `"model not found"` in the response body.
@@ -15,7 +15,7 @@
 
 **Fix:** Delete stale PID file:
 ```bash
-rm ~/.hydra/proxy.pid
+rm ~/.tightwad/proxy.pid
 ```
 
 ### Chat Completions Return Empty Content
@@ -35,7 +35,7 @@ rm ~/.hydra/proxy.pid
 
 ## RPC Workers Show "down"
 
-**Symptom:** `hydra status` shows workers as down.
+**Symptom:** `tightwad status` shows workers as down.
 
 **Checks:**
 1. Is `rpc-server` actually running on the worker machine?
@@ -46,18 +46,18 @@ rm ~/.hydra/proxy.pid
 
 **Windows firewall fix:**
 ```powershell
-netsh advfirewall firewall add rule name="Hydra RPC 50052" dir=in action=allow protocol=tcp localport=50052
-netsh advfirewall firewall add rule name="Hydra RPC 50053" dir=in action=allow protocol=tcp localport=50053
+netsh advfirewall firewall add rule name="Tightwad RPC 50052" dir=in action=allow protocol=tcp localport=50052
+netsh advfirewall firewall add rule name="Tightwad RPC 50053" dir=in action=allow protocol=tcp localport=50053
 ```
 
 ## Coordinator Starts But No Output
 
-**Symptom:** `hydra start` succeeds but API calls hang or return errors.
+**Symptom:** `tightwad start` succeeds but API calls hang or return errors.
 
 **Checks:**
 1. Is the model file path correct and accessible on the coordinator?
 2. Does the coordinator have enough RAM to mmap the model?
-3. Check llama-server logs — Hydra captures stdout/stderr from the process
+3. Check llama-server logs — Tightwad captures stdout/stderr from the process
 4. Try running llama-server manually to see output:
    ```bash
    llama-server -m /models/model.gguf -ngl 999 --rpc 192.168.86.36:50052
@@ -75,11 +75,11 @@ netsh advfirewall firewall add rule name="Hydra RPC 50053" dir=in action=allow p
 
 ## "Coordinator already running" Error
 
-**Symptom:** `hydra start` says coordinator is already running.
+**Symptom:** `tightwad start` says coordinator is already running.
 
-**Fix:** The PID file at `~/.hydra/coordinator.pid` may be stale. Run `hydra stop` first, or if the process is truly dead, delete the PID file manually:
+**Fix:** The PID file at `~/.tightwad/coordinator.pid` may be stale. Run `tightwad stop` first, or if the process is truly dead, delete the PID file manually:
 ```bash
-rm ~/.hydra/coordinator.pid
+rm ~/.tightwad/coordinator.pid
 ```
 
 ## CUDA Out of Memory on Worker

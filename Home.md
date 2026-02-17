@@ -1,4 +1,4 @@
-# Hydra-Inference Wiki
+# Tightwad-Inference Wiki
 
 Mixed-vendor GPU inference cluster manager with speculative decoding proxy.
 
@@ -16,7 +16,7 @@ Mixed-vendor GPU inference cluster manager with speculative decoding proxy.
 - [[CLI Reference]] — All commands and options (cluster + proxy)
 - [[Troubleshooting]] — Common issues and fixes
 - [[Network Optimization]] — Bandwidth tuning and layer placement
-- [[OpenClaw Integration]] — Registering Hydra as an OpenClaw provider
+- [[OpenClaw Integration]] — Registering Tightwad as an OpenClaw provider
 
 ## Quick Links
 

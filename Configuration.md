@@ -1,11 +1,11 @@
 # Configuration
 
-Hydra reads its cluster topology and proxy settings from a YAML config file.
+Tightwad reads its cluster topology and proxy settings from a YAML config file.
 
 ## Config Resolution
 
-1. `hydra -c /path/to/cluster.yaml` (CLI flag)
-2. `HYDRA_CONFIG` environment variable
+1. `tightwad -c /path/to/cluster.yaml` (CLI flag)
+2. `TIGHTWAD_CONFIG` environment variable
 3. `configs/cluster.yaml` in the project directory (default)
 
 ## Full Reference
@@ -55,7 +55,7 @@ workers:
 
 # Models available for loading (RPC cluster)
 models:
-  qwen3-72b:                 # Model identifier (used with hydra start -m)
+  qwen3-72b:                 # Model identifier (used with tightwad start -m)
     path: /models/Qwen3-72B-Q4_K_M.gguf
     ctx_size: 8192           # Context window (default: 8192)
     predict: 4096            # Max tokens to predict (default: 4096)
@@ -76,7 +76,7 @@ binaries:
 
 ## Proxy Config
 
-The `proxy` section is optional. If omitted, `hydra proxy` commands will show an error and the RPC cluster commands work as before.
+The `proxy` section is optional. If omitted, `tightwad proxy` commands will show an error and the RPC cluster commands work as before.
 
 ### `proxy.draft` / `proxy.target`
 
@@ -100,7 +100,7 @@ When `true` (default), the proxy forwards requests directly to the target if the
 
 ### `coordinator.gpus[].vram_gb`
 
-Used to calculate tensor split ratios. Doesn't need to be exact — Hydra uses these as proportions, not absolute limits. Round to the nearest GB.
+Used to calculate tensor split ratios. Doesn't need to be exact — Tightwad uses these as proportions, not absolute limits. Round to the nearest GB.
 
 ### `workers[].gpus[].rpc_port`
 
@@ -112,7 +112,7 @@ Absolute path to the GGUF file **on the coordinator machine**. Workers don't nee
 
 ### `models[].default`
 
-Mark one model as `default: true`. This is loaded when running `hydra start` without `-m`.
+Mark one model as `default: true`. This is loaded when running `tightwad start` without `-m`.
 
 ## Multiple Workers
 
@@ -136,4 +136,4 @@ Tensor split is calculated across all GPUs in order: coordinator locals first, t
 
 | Variable | Description |
 |----------|-------------|
-| `HYDRA_CONFIG` | Path to cluster.yaml |
+| `TIGHTWAD_CONFIG` | Path to cluster.yaml |

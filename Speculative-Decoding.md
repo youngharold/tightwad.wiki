@@ -37,7 +37,7 @@ Client (OpenAI API)
         │
         ▼
 ┌─────────────────────────┐
-│   Hydra Proxy (:8088)   │  Python async server (Starlette/uvicorn)
+│   Tightwad Proxy (:8088)│  Python async server (Starlette/uvicorn)
 │   Speculation Loop:     │
 │   1. Draft 8 tokens     │──► Draft Server (fast, small model)
 │   2. Verify batch       │──► Target Server (slow, large model)
@@ -94,7 +94,7 @@ The proxy serves these OpenAI-compatible endpoints on its configured port (defau
 | `/v1/completions` | POST | Text completion with speculation |
 | `/v1/chat/completions` | POST | Chat completion (applies Qwen3 chat template) |
 | `/v1/models` | GET | List draft and target models |
-| `/v1/hydra/status` | GET | Health checks + acceptance rate stats |
+| `/v1/tightwad/status` | GET | Health checks + acceptance rate stats |
 
 All POST endpoints support `stream: true` for SSE streaming.
 
@@ -142,12 +142,12 @@ Run the draft model on edge hardware for low latency. Route verification to a da
 
 ## PID Management
 
-The proxy PID is stored at `~/.hydra/proxy.pid` (separate from the RPC coordinator's `~/.hydra/coordinator.pid`). Both can run simultaneously.
+The proxy PID is stored at `~/.tightwad/proxy.pid` (separate from the RPC coordinator's `~/.tightwad/coordinator.pid`). Both can run simultaneously.
 
 ## Module Structure
 
 ```
-hydra/
+tightwad/
 ├── speculation.py   # Pure verification logic (no I/O)
 │   ├── DraftToken, TargetLogprob, VerificationResult  (dataclasses)
 │   ├── verify_greedy()        # Accept iff argmax matches

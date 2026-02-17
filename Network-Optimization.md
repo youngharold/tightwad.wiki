@@ -43,7 +43,7 @@ Not all layers are equal in network cost:
 - **Attention layers:** High bandwidth — lots of KV cache data. Keep these on the coordinator (local GPUs).
 - **FFN layers:** Lower bandwidth per compute step. Better candidates for remote GPUs.
 
-llama.cpp's `--tensor-split` distributes layers proportionally, which is a reasonable default. For advanced optimization, you'd need to manually assign layer ranges — not yet supported by Hydra but possible with custom llama-server flags.
+llama.cpp's `--tensor-split` distributes layers proportionally, which is a reasonable default. For advanced optimization, you'd need to manually assign layer ranges — not yet supported by Tightwad but possible with custom llama-server flags.
 
 ## Jumbo Frames
 
@@ -72,4 +72,4 @@ Update `cluster.yaml` to use these IPs for RPC traffic while keeping the main ne
 
 ## Future: 10GbE
 
-PCIe 10GbE cards (~$50-80 used) would effectively remove the network bottleneck for 70B models. At ~1.1 GB/s, even prompt processing becomes fast. Worth considering if Hydra becomes a daily-driver setup.
+PCIe 10GbE cards (~$50-80 used) would effectively remove the network bottleneck for 70B models. At ~1.1 GB/s, even prompt processing becomes fast. Worth considering if Tightwad becomes a daily-driver setup.

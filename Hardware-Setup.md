@@ -41,10 +41,10 @@ Each `rpc-server` auto-detects and binds to the next available CUDA device in or
 For persistent operation:
 
 ```bash
-nssm install hydra-rpc-50052 C:\path\to\rpc-server.exe -p 50052
-nssm install hydra-rpc-50053 C:\path\to\rpc-server.exe -p 50053
-nssm start hydra-rpc-50052
-nssm start hydra-rpc-50053
+nssm install tightwad-rpc-50052 C:\path\to\rpc-server.exe -p 50052
+nssm install tightwad-rpc-50053 C:\path\to\rpc-server.exe -p 50053
+nssm start tightwad-rpc-50052
+nssm start tightwad-rpc-50053
 ```
 
 ### Bootstrap Script
@@ -100,8 +100,8 @@ From the coordinator machine:
 nc -zv 192.168.86.36 50052
 nc -zv 192.168.86.36 50053
 
-# Or use Hydra
-hydra status
+# Or use Tightwad
+tightwad status
 ```
 
 ### Test Cross-Vendor RPC

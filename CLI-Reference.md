@@ -3,21 +3,21 @@
 ## Global Options
 
 ```
-hydra [OPTIONS] COMMAND
+tightwad [OPTIONS] COMMAND
 ```
 
 | Option | Description |
 |--------|-------------|
-| `-c, --config PATH` | Path to cluster.yaml (default: `configs/cluster.yaml` or `$HYDRA_CONFIG`) |
+| `-c, --config PATH` | Path to cluster.yaml (default: `configs/cluster.yaml` or `$TIGHTWAD_CONFIG`) |
 
 ## Speculative Decoding Proxy Commands
 
-### `hydra proxy start`
+### `tightwad proxy start`
 
 Start the speculative decoding proxy server. Both draft and target servers must be running.
 
 ```
-$ hydra proxy start
+$ tightwad proxy start
 Starting speculative decoding proxy...
   Draft:  qwen3:8b @ http://192.168.86.250:11434
   Target: qwen3:32b @ http://192.168.86.36:11434
@@ -25,23 +25,23 @@ Starting speculative decoding proxy...
   Listening on: 0.0.0.0:8088
 ```
 
-The proxy runs in the foreground (uvicorn). PID is written to `~/.hydra/proxy.pid`.
+The proxy runs in the foreground (uvicorn). PID is written to `~/.tightwad/proxy.pid`.
 
-### `hydra proxy stop`
+### `tightwad proxy stop`
 
 Stop the speculative decoding proxy.
 
 ```
-$ hydra proxy stop
+$ tightwad proxy stop
 Proxy stopped.
 ```
 
-### `hydra proxy status`
+### `tightwad proxy status`
 
 Show draft/target server health and speculation stats.
 
 ```
-$ hydra proxy status
+$ tightwad proxy status
   ● Draft: qwen3:8b @ http://192.168.86.250:11434
   ● Target: qwen3:32b @ http://192.168.86.36:11434
 
@@ -60,12 +60,12 @@ $ hydra proxy status
 
 ## RPC Cluster Commands
 
-### `hydra status`
+### `tightwad status`
 
 Show full cluster status: coordinator state, worker health, VRAM totals, and tensor split.
 
 ```
-$ hydra status
+$ tightwad status
 ● Coordinator PID 12345 on :8080
   Health: OK
 
@@ -82,12 +82,12 @@ Tensor split: [0.32, 0.32, 0.21, 0.16]
 Models: qwen3-72b, deepseek-r1-70b, llama3.3-70b
 ```
 
-### `hydra start`
+### `tightwad start`
 
 Start the coordinator llama-server. Checks all RPC workers are healthy before launching.
 
 ```
-hydra start [-m MODEL]
+tightwad start [-m MODEL]
 ```
 
 | Option | Description |
@@ -96,28 +96,28 @@ hydra start [-m MODEL]
 
 **Prerequisites:** All `rpc-server` instances must be running on workers.
 
-### `hydra stop`
+### `tightwad stop`
 
 Stop the coordinator llama-server. RPC workers are not affected.
 
 ```
-hydra stop
+tightwad stop
 ```
 
-### `hydra swap MODEL`
+### `tightwad swap MODEL`
 
 Hot-swap to a different model. Stops the coordinator and restarts with the new model. RPC workers persist since they're stateless.
 
 ```
-hydra swap deepseek-r1-70b
+tightwad swap deepseek-r1-70b
 ```
 
-### `hydra benchmark`
+### `tightwad benchmark`
 
 Run a prompt-processing and text-generation benchmark against the running coordinator.
 
 ```
-hydra benchmark
+tightwad benchmark
 ```
 
 Measures:

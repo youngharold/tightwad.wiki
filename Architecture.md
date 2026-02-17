@@ -1,13 +1,13 @@
 # Architecture
 
-Hydra has two modes: **RPC Cluster** (tensor-parallel across machines) and **Speculative Decoding Proxy** (draft/verify across machines). They can run independently or together.
+Tightwad has two modes: **RPC Cluster** (tensor-parallel across machines) and **Speculative Decoding Proxy** (draft/verify across machines). They can run independently or together.
 
 ## Speculative Decoding Proxy
 
 See [[Speculative Decoding]] for full details. The proxy sits between the client and two inference servers, coordinating a draft→verify→accept loop that produces output identical to the target model but faster.
 
 ```
-Client → Hydra Proxy (:8088) → Draft Server (small, fast model)
+Client → Tightwad Proxy (:8088) → Draft Server (small, fast model)
                               → Target Server (large, accurate model)
 ```
 
@@ -15,7 +15,7 @@ No tensor data crosses the network — only token IDs (bytes). This is the prefe
 
 ## RPC Cluster
 
-Hydra manages a llama.cpp inference cluster where one machine acts as **coordinator** (runs `llama-server`) and others act as **workers** (run `rpc-server`). The coordinator loads the model and distributes transformer layers across all GPUs — local and remote — based on VRAM proportions.
+Tightwad manages a llama.cpp inference cluster where one machine acts as **coordinator** (runs `llama-server`) and others act as **workers** (run `rpc-server`). The coordinator loads the model and distributes transformer layers across all GPUs — local and remote — based on VRAM proportions.
 
 ## Data Flow
 
@@ -50,7 +50,7 @@ In our topology, the ROCm machine has 48GB (2x 7900 XTX) vs 28GB on the Windows 
 
 ## Tensor Split Calculation
 
-Hydra auto-calculates split ratios from VRAM:
+Tightwad auto-calculates split ratios from VRAM:
 
 | GPU | VRAM | Ratio |
 |-----|------|-------|
@@ -73,13 +73,13 @@ The llama.cpp RPC backend:
 
 ## Model Hot-Swap
 
-`hydra swap <model>` stops the coordinator and restarts with a different model. RPC workers are stateless (they just expose GPU compute) so they don't need to restart. This makes model switching fast — only the coordinator needs to reload.
+`tightwad swap <model>` stops the coordinator and restarts with a different model. RPC workers are stateless (they just expose GPU compute) so they don't need to restart. This makes model switching fast — only the coordinator needs to reload.
 
 ## PID Management
 
 | Component | PID File |
 |-----------|----------|
-| RPC Coordinator | `~/.hydra/coordinator.pid` |
-| Speculative Proxy | `~/.hydra/proxy.pid` |
+| RPC Coordinator | `~/.tightwad/coordinator.pid` |
+| Speculative Proxy | `~/.tightwad/proxy.pid` |
 
 Both can run simultaneously. The CLI checks PID files for start/stop/status operations. If a process dies unexpectedly, stale PID files are cleaned up automatically on the next command.
