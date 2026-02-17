@@ -16,7 +16,7 @@ We investigated splitting GGUF files by transformer block and distributing parti
 
 ### The Real Bottleneck
 
-The only limitation of the RPC approach: **the coordinator must mmap the full GGUF into system RAM.** For a Qwen3-72B Q8_0 model (~75GB), no workstation in our fleet has enough RAM.
+The only limitation of the RPC approach: **the coordinator must mmap the full GGUF into system RAM.** For a Qwen2.5-72B-Instruct Q8_0 model (~75GB), no workstation in our fleet has enough RAM.
 
 ## Solution: Unraid as Coordinator
 
@@ -57,10 +57,10 @@ Before distributing a model, inspect it to understand RAM requirements and layer
 
 ```bash
 # Show model metadata, layer count, tensor sizes
-tightwad inspect ~/models/Qwen3-72B-Q8_0.gguf
+tightwad inspect ~/models/Qwen2.5-72B-Instruct-Q8_0.gguf
 
 # Show which layers go to which GPU in your cluster
-tightwad inspect ~/models/Qwen3-72B-Q8_0.gguf --plan
+tightwad inspect ~/models/Qwen2.5-72B-Instruct-Q8_0.gguf --plan
 ```
 
 The `--plan` flag reads your cluster config and maps layers to GPUs based on tensor-split ratios, showing estimated VRAM per GPU.
@@ -73,13 +73,13 @@ Copy models to worker machines for local access or caching:
 
 ```bash
 # rsync to all workers that have model_dir configured
-tightwad distribute qwen3-72b
+tightwad distribute qwen2.5-72b
 
 # Specific target
-tightwad distribute qwen3-72b -t 192.168.86.36:/models/
+tightwad distribute qwen2.5-72b -t 192.168.86.36:/models/
 
 # Preview without transferring
-tightwad distribute qwen3-72b --dry-run
+tightwad distribute qwen2.5-72b --dry-run
 ```
 
 Workers need `ssh_user` and `model_dir` in config. Transfers run in parallel via asyncio with Rich progress bars. Prefers rsync (delta transfer, resume) with scp fallback.
