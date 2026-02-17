@@ -22,13 +22,13 @@ The RPC cluster mode ships 100-300 MB of tensor data per inference step over the
 
 Each speculation round:
 
-1. **Draft:** The small model generates N tokens from the current prompt (default N=8)
-2. **Verify:** The target model generates N tokens from the same prompt independently
-3. **Accept:** Find the longest matching prefix between draft and target output
-4. **Output:** Accept the common prefix + target's continuation from the divergence point
+1. **Draft:** The small model generates N tokens from the current prompt (default N=32)
+2. **Verify:** The draft text is appended to the prompt and sent to the target, which processes it as prompt (parallel evaluation) and generates 1 bonus token
+3. **Accept:** Tokenization is compared between draft and target — if they agree, all draft tokens are accepted plus the bonus token
+4. **Fallback:** If tokenization diverges, falls back to N+1 autoregressive generation with logprobs comparison for per-position verification
 5. **Repeat** until max_tokens reached
 
-With same-family models (e.g., Qwen3-8B → Qwen3-72B), the draft agrees with the target 60-80% of the time. This means each round produces ~5-7 verified tokens instead of waiting for the target to generate them one at a time.
+With same-family models (e.g., Qwen3-8B → Qwen3-32B), the draft agrees with the target 73%+ of the time. With `max_draft_tokens: 32`, each round produces ~31 verified tokens, achieving **1.27x wall-clock speedup** over baseline.
 
 ## Architecture
 
@@ -50,15 +50,21 @@ The proxy is a standard OpenAI-compatible API server. Clients don't need to know
 
 ## Verification Modes
 
-### Text-Match Greedy (current, works with any backend)
+### Prompt-Append (default, requires llamacpp backend on both)
 
-Both models generate from the same prompt. The proxy finds the longest common prefix and takes the target's output from the divergence point. Works with Ollama, llama-server, or any OpenAI-compatible API.
+The draft generates N tokens. The draft text is appended to the prompt and sent to the target with `max_tokens: 1`. The target processes draft tokens as prompt (parallel, ~40 tok/s) instead of generating them autoregressively (~19 tok/s). The `/tokenize` endpoint on both servers compares tokenization — same-family models share tokenizers, so matching tokenization confirms the draft is valid.
 
-### Logprobs-Based (planned, requires llama-server)
+Falls back to N+1 autoregressive generation with per-position logprobs comparison if tokenization diverges.
 
-The draft generates N tokens. The target scores all N in a single forward pass using logprobs. At temperature=0, accept if argmax matches. At temperature>0, use rejection sampling: accept with probability `min(1, P_target/P_draft)`. This is more efficient because the target does one forward pass instead of generating N tokens.
+### Text-Match (fallback, works with any backend including Ollama)
 
-The `speculation.py` module implements both greedy and stochastic verification algorithms. The proxy currently uses text-match; logprobs mode will be used when both servers support it.
+Both models generate from the same prompt independently. The proxy finds the longest common prefix and takes the target's output from the divergence point. Works with Ollama, llama-server, or any OpenAI-compatible API. Used automatically when either backend is set to `ollama`.
+
+### Logprobs Comparison (fallback for tokenization mismatch)
+
+The draft generates N tokens with per-token IDs and logprobs. The target generates N+1 tokens with logprobs. At temperature=0, accept if token IDs match (greedy). At temperature>0, use rejection sampling: `min(1, P_target/P_draft)`.
+
+The `speculation.py` module implements both greedy and stochastic verification algorithms.
 
 ## Server Backends
 
@@ -73,15 +79,18 @@ Set the backend per server in `cluster.yaml`:
 
 ```yaml
 proxy:
+  max_draft_tokens: 32            # Sweet spot for cross-machine setups
   draft:
-    url: http://192.168.86.250:11434
-    model_name: qwen3:8b
-    backend: ollama
+    url: http://192.168.86.250:8081
+    model_name: qwen3-8b
+    backend: llamacpp              # Best performance with prompt-append verification
   target:
-    url: http://192.168.86.36:11434
-    model_name: qwen3:32b
-    backend: ollama
+    url: http://192.168.86.36:8080
+    model_name: qwen3-32b
+    backend: llamacpp
 ```
+
+Use `llamacpp` backend for both when running llama-server — enables prompt-append verification (1.27x speedup). Use `ollama` backend as fallback (text-match only, no speedup).
 
 **Ollama model names use colons** (`qwen3:8b`), not dashes. Using `qwen3-8b` will cause a "model not found" 404.
 
@@ -129,16 +138,64 @@ Draft on a consumer GPU ($200), verify on a larger GPU or multi-GPU rig. Example
 
 Draft locally, verify via a cloud API (OpenRouter, Together, any OpenAI-compatible endpoint). The draft model handles the cheap speculative work. The cloud API only confirms. With 70% acceptance, you make ~5-6x fewer API calls for the same output quality.
 
+### CPU Draft, GPU Verify
+
+Run a tiny model (0.6B-1.7B) on CPU/RAM with no GPU needed, verify on GPU. Turns every idle CPU into usable inference compute. Tested: Qwen3-1.7B at 15-33 tok/s on consumer CPUs.
+
+### Multi-Drafter Parallelism (planned)
+
+Multiple CPUs each run a draft model in parallel. The GPU target picks the best (longest-matching) candidate and verifies it. Mimics datacenter topology where idle CPUs are abundant and GPUs are scarce:
+
+```
+CPU 1 (server) ──► draft 32 tokens ──┐
+CPU 2 (laptop) ──► draft 32 tokens ──┼──► GPU Target verifies best
+CPU 3 (desktop)──► draft 32 tokens ──┘    (single forward pass)
+```
+
 ### Edge + Datacenter
 
 Run the draft model on edge hardware for low latency. Route verification to a datacenter for accuracy. The user gets fast responses with datacenter-grade quality.
 
-## Tested Configurations
+## Benchmark Results
 
-| Draft | Target | Acceptance Rate | Notes |
-|-------|--------|----------------|-------|
-| Qwen3-8B (2070, Ollama) | Qwen3-32B (4070, Ollama) | 60.9% | Same family, best results |
-| Qwen3-8B (2070, Ollama) | GLM-4.7-Flash (4070, llama-server) | 69.6% | Cross-family, still works |
+### Wall-Clock Speedup (Qwen3-8B → Qwen3-32B, cross-machine llama-server)
+
+Draft on RTX 2070 (8GB, WiFi), target on RTX 4070 Ti Super + RTX 3060 (28GB, LAN). Both via llama-server with prompt-append verification.
+
+| Prompt | Baseline | Speculative | Speedup |
+|--------|:--------:|:-----------:|:-------:|
+| Capital of France | 1.17s | 0.90s | **1.30x** |
+| Thermodynamics | 12.73s | 9.09s | **1.40x** |
+| Prime checker | 12.76s | 10.15s | **1.28x** |
+| Average speed | 13.24s | 10.95s | **1.21x** |
+| TCP vs UDP | 5.58s | 4.88s | **1.14x** |
+| **Total** | **45.43s** | **35.96s** | **1.27x** |
+
+### Tuning `max_draft_tokens`
+
+| Setting | Rounds | Tok/Round | Speedup |
+|:-------:|:------:|:---------:|:-------:|
+| 8 | 96 | 8.8 | 0.63x (slower) |
+| **32** | **50** | **31.7** | **1.27x** |
+| 64 | 16 | 56.5 | 1.21x |
+
+The sweet spot is **32** — fewer rounds reduce HTTP overhead, but too many draft tokens adds draft latency.
+
+### Tested Configurations
+
+| Draft | Target | Acceptance | Speedup | Notes |
+|-------|--------|:----------:|:-------:|-------|
+| Qwen3-8B (2070, llamacpp) | Qwen3-32B (4070, llamacpp) | 73.5% | **1.27x** | Best config, prompt-append |
+| Qwen3-1.7B (M4 CPU, llamacpp) | Qwen3-32B (4070, llamacpp) | 68% | 0.80x | CPU draft, needs higher draft count |
+| Qwen3-1.7B (Unraid CPU, Ollama) | Qwen3-32B (4070, llamacpp) | 68% | 0.14x | Text-match, no batch verification |
+| Qwen3-8B (2070, Ollama) | Qwen3-32B (4070, Ollama) | 60.9% | — | Text-match only |
+| Cross-family (Qwen→Llama) | — | ~3% | — | Different tokenizers, not viable |
+
+**Key findings:**
+- Same-family model pairs are critical (73% vs 3% cross-family)
+- `max_draft_tokens: 32` is the sweet spot for cross-machine setups
+- The 1.27x speedup was achieved with the 2070 on **WiFi** — LAN drafters should be even faster
+- CPU drafting works but needs higher draft token counts or multi-drafter parallelism to achieve speedup
 
 ## PID Management
 
