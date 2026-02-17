@@ -73,15 +73,34 @@ User/App → HTTP API (:8080) → llama-server (coordinator)
 4. For remote GPUs, GGML operations are serialized over TCP to `rpc-server` instances
 5. Results flow back to the coordinator which assembles the final output
 
-## Why Coordinator Has Most VRAM
+## Coordinator Placement
 
-The coordinator should be the machine with the most VRAM because:
+There are two valid strategies for choosing the coordinator:
 
-- **Local layers have zero network overhead** — keeping more layers local means less data on the wire
-- **Prompt processing is bandwidth-heavy** — the coordinator processes prompts through local layers first, only sending intermediate tensors to remote GPUs for their assigned layers
-- **Token generation is lighter on bandwidth** — once the KV cache is populated, per-token network traffic is smaller
+### Strategy 1: Most VRAM (Desktop Coordinator)
 
-In a homelab topology, the machine with the most VRAM should coordinate. For example, a desktop with RTX 4070 Ti Super + RTX 3060 (28GB combined) coordinates while an XPS with RTX 2070 (8GB) and a MacBook Air M2 (11GB Metal) act as RPC workers.
+The machine with the most VRAM coordinates, keeping more layers local with zero network overhead. Good when the model fits in available system RAM.
+
+**Example:** Desktop with RTX 4070 Ti Super + RTX 3060 (28GB) coordinates; XPS (2070, 8GB) and MacBook M2 (16GB) are RPC workers.
+
+### Strategy 2: Most RAM (Unraid Coordinator)
+
+When models are too large for any workstation's RAM to mmap, use the machine with the most system RAM as coordinator — even if its GPU is weak. The coordinator must mmap the full GGUF; the actual GPU compute goes to RPC workers.
+
+**Example:** Unraid (128GB RAM, P400 2GB) coordinates with `vram_gb: 0` — P400 gets zero layers but must be listed in tensor-split since llama-server detects it as CUDA device 0. All compute goes to RPC workers.
+
+```
+Unraid (128GB RAM, coordinator)
+    │ mmaps 75GB GGUF, P400 gets 0 layers
+    ▼
+┌──────────────┬──────────────┬──────────────┐
+│ Desktop      │ XPS          │ MacBook M2   │
+│ 4070+3060    │ 2070 (8GB)   │ Metal (16GB) │
+│ (28GB)       │              │              │
+└──────────────┴──────────────┴──────────────┘
+```
+
+See `configs/cluster-unraid-coord.yaml` and [[Pipeline Parallelism]] for details on why this works and how to inspect/distribute models.
 
 ## Tensor Split Calculation
 
