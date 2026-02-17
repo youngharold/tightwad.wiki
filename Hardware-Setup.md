@@ -96,6 +96,8 @@ cmake --build build --config Release -j$(nproc)
 
 The coordinator machine runs `llama-server` with `--rpc` flags pointing to all workers.
 
+**RAM requirement:** The coordinator memory-maps the **entire** GGUF model file into system RAM before distributing tensor slices to workers. This means the coordinator needs enough system RAM for the full model, regardless of how much gets offloaded to remote GPUs. For a 70B Q4_K_M (~40GB GGUF), budget at least 44GB of system RAM on the coordinator (model + KV cache + compute buffers). There is no way to avoid this with llama.cpp's current RPC architecture.
+
 ```bash
 llama-server -m /path/to/model.gguf \
   --host 0.0.0.0 --port 8090 \
