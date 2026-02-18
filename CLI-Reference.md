@@ -67,7 +67,7 @@ Run with --fix to see suggested fixes.
 
 | Section | What it checks |
 |---------|---------------|
-| Configuration | Config file exists, YAML parses, models and workers defined |
+| Configuration | Config file exists, YAML parses, models and workers defined, structural validation (port ranges, VRAM positive, valid URLs, backend enum, max_draft_tokens range, duplicate RPC addresses) |
 | Binaries | `coordinator_binary` and `rpc_server_binary` findable via PATH or absolute path |
 | Models | Model files exist locally (Windows paths on Mac → SKIP), tensor split sums to ~1.0 |
 | Network | TCP ping each worker RPC port, latency >10ms warns about WiFi |
@@ -98,6 +98,63 @@ tightwad doctor --json | python -m json.tool
 - Windows model paths (`C:/...`) detected on Mac/Linux are reported as SKIP, not FAIL
 - SSH version checks use `BatchMode=yes` to avoid hanging on passphrase prompts
 - Firewall hints are platform-specific (macOS `socketfilterfw`, Linux `ufw`)
+
+**Config validation checks** (reported as WARN, not FAIL):
+
+| Check | Rule |
+|-------|------|
+| Port ranges | `coordinator_port`, all `rpc_port`, `proxy.port` must be 1-65535 |
+| VRAM positive | All `vram_gb` values must be > 0 |
+| Coordinator binary | Must be a non-empty string |
+| Proxy URLs | Draft and target URLs must be valid `http://` or `https://` URLs |
+| Backend enum | Draft and target backend must be `"llamacpp"` or `"ollama"` |
+| max_draft_tokens | Must be between 1 and 256 |
+| Duplicate RPC addresses | Warns if two workers share the same host:port |
+
+These checks run after YAML parsing succeeds. They catch "you probably didn't mean this" errors before they cause runtime failures.
+
+---
+
+## Log Commands
+
+### `tightwad logs`
+
+View coordinator or proxy logs. Logs are written to `~/.tightwad/logs/`.
+
+```
+tightwad logs [coordinator|proxy] [-f] [--clear] [-n LINES]
+```
+
+| Option | Description |
+|--------|-------------|
+| `coordinator` | View coordinator log (default) |
+| `proxy` | View proxy log |
+| `-f, --follow` | Live-tail the log (like `tail -f`) |
+| `--clear` | Truncate all log files |
+| `-n, --lines N` | Number of lines to show (default: 50) |
+
+```
+$ tightwad logs
+llama_model_load: loaded meta data with 36 key-value pairs
+llama_model_load: model type = 32B
+...
+
+$ tightwad logs -f
+# (streams new output in real time, Ctrl+C to stop)
+
+$ tightwad logs proxy
+INFO:     Started server process [12345]
+INFO:     Uvicorn running on http://0.0.0.0:8088
+
+$ tightwad logs --clear
+Logs cleared.
+```
+
+**Log files:**
+- `~/.tightwad/logs/coordinator.log` — llama-server stdout/stderr (append mode)
+- `~/.tightwad/logs/proxy.log` — uvicorn access and error logs (append mode)
+
+Logs are not rotated. Use `tightwad logs --clear` to truncate when they get large.
 
 ---
 
@@ -182,6 +239,8 @@ $ tightwad proxy status
 
 Interactive chat with the proxy. Also available as a browser UI at `http://localhost:8088`.
 
+In speculative mode, each response shows inline speculation stats — rounds, tokens drafted/accepted, acceptance rate, tokens per round, and throughput:
+
 ```
 $ tightwad chat
 Speculative mode: proxy @ :8088 -> qwen3-32b
@@ -189,11 +248,18 @@ Type your message and press Enter. Ctrl+C to quit.
 
 You: What is the capital of France?
 AI: The capital of France is Paris.
+  ↳ 3 rounds, 96 drafted, 71 accepted (74.0%), 24.3 tok/round, 18.2 tok/s
+
+You: Explain recursion briefly.
+AI: Recursion is when a function calls itself to solve smaller instances of the same problem.
+  ↳ 5 rounds, 160 drafted, 142 accepted (88.8%), 28.4 tok/round, 22.1 tok/s
 ```
+
+Stats are per-response deltas (not cumulative). If the status endpoint is unreachable, stats are silently skipped.
 
 | Option | Description |
 |--------|-------------|
-| `--direct` | Bypass proxy, chat directly with target (for A/B speed comparison) |
+| `--direct` | Bypass proxy, chat directly with target (no stats shown, for A/B speed comparison) |
 
 The `--direct` flag is useful for comparing speculative decoding speed against direct target inference.
 

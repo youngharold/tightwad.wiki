@@ -306,6 +306,18 @@ The sweet spot is **32** — fewer rounds reduce HTTP overhead, but too many dra
 - **Draft model size matters for cloud targets** — 1.7B drafts get 6-11% against 200B+ targets, while 8B drafts get 10-19% against similar-sized targets
 - **Cloud API latency negates wall-clock speedup** — even with 19% acceptance, per-round network latency makes spec slower than baseline over the internet
 
+## Chat Inline Stats
+
+`tightwad chat` displays per-response speculation stats inline after each AI response:
+
+```
+You: What is the capital of France?
+AI: The capital of France is Paris.
+  ↳ 3 rounds, 96 drafted, 71 accepted (74.0%), 24.3 tok/round, 18.2 tok/s
+```
+
+Stats are delta-based (per-response, not cumulative) and fetched from the `/v1/tightwad/status` endpoint after each response. In `--direct` mode, stats are not shown since there's no proxy to query.
+
 ## PID Management
 
 The proxy PID is stored at `~/.tightwad/proxy.pid` (separate from the RPC coordinator's `~/.tightwad/coordinator.pid`). Both can run simultaneously.

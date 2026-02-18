@@ -59,11 +59,17 @@ netsh advfirewall firewall add rule name="Tightwad RPC 50053" dir=in action=allo
 **Checks:**
 1. Is the model file path correct and accessible on the coordinator?
 2. Does the coordinator have enough RAM to mmap the model?
-3. Check llama-server logs — Tightwad captures stdout/stderr from the process
+3. Check coordinator logs:
+   ```bash
+   tightwad logs              # last 50 lines
+   tightwad logs -f           # live tail
+   ```
 4. Try running llama-server manually to see output:
    ```bash
    llama-server -m /models/model.gguf -ngl 999 --rpc 192.168.86.36:50052
    ```
+
+Coordinator stdout/stderr is logged to `~/.tightwad/logs/coordinator.log` in append mode. Proxy logs go to `~/.tightwad/logs/proxy.log`.
 
 ## Slow Generation Speed
 
@@ -147,6 +153,26 @@ To see available device names, start without `--device` — it will list them (e
 **Cause:** `llama-server` memory-maps (mmap) the entire GGUF file into system RAM before distributing tensor data to RPC workers over the network. A 40GB model will temporarily consume ~40GB of RAM on the coordinator, even though most of it will be sent to remote GPUs.
 
 **Mitigation:** This is expected behavior during loading. RAM usage should stabilize after loading completes. Ensure the coordinator has enough system RAM for the full model file size, plus some headroom for the OS and KV cache.
+
+## Config Validation Warnings
+
+**Symptom:** `tightwad doctor` shows WARN entries under Configuration like "Port range", "VRAM positive", or "Duplicate RPC address".
+
+**Cause:** These are structural validation checks that catch likely errors in `cluster.yaml` before they cause runtime failures:
+
+| Warning | Meaning | Fix |
+|---------|---------|-----|
+| Port range | Port outside 1-65535 | Use a valid port number |
+| VRAM positive | `vram_gb` is 0 or negative | Set to actual GPU VRAM in GB |
+| Coordinator binary | Empty string for binary path | Set `binaries.coordinator` to `llama-server` or an absolute path |
+| URL valid | Draft/target URL isn't valid http(s) | Use full URL like `http://host:port` |
+| Backend valid | Backend isn't `llamacpp` or `ollama` | Fix the backend field |
+| max_draft_tokens | Outside 1-256 range | Use a value between 1 and 256 (32 recommended) |
+| Duplicate RPC address | Two GPUs share the same host:port | Give each GPU a unique rpc_port |
+
+These are warnings (not failures) — a weird value might be intentional. But they usually indicate a config typo.
+
+---
 
 ## ROCm Build Fails
 

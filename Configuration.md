@@ -194,6 +194,30 @@ proxy:
 
 **Important:** The draft backend MUST be `llamacpp` (not `ollama`) for combined mode to work. Ollama falls back to text-match verification which provides no batch speedup — you'd get 1.4 tok/s instead of 5.4 tok/s.
 
+## Validation
+
+`tightwad doctor` validates the parsed config and warns about common mistakes:
+
+- **Port ranges:** All ports must be 1-65535
+- **VRAM positive:** All `vram_gb` values must be > 0
+- **Proxy URLs:** Must be valid `http://` or `https://` URLs
+- **Backend enum:** Must be `"llamacpp"` or `"ollama"`
+- **max_draft_tokens:** Must be 1-256 (0 or negative breaks the proxy)
+- **Duplicate RPC addresses:** Two GPUs sharing a host:port will collide
+
+Run `tightwad doctor --fix` to see fix suggestions for any warnings.
+
+## Logging
+
+Coordinator and proxy logs are written to `~/.tightwad/logs/`:
+
+| File | Source |
+|------|--------|
+| `coordinator.log` | llama-server stdout/stderr (append mode) |
+| `proxy.log` | uvicorn access and error logs (append mode) |
+
+View with `tightwad logs` or `tightwad logs proxy`. Use `tightwad logs --clear` to truncate.
+
 ## Environment Variables
 
 | Variable | Description |
