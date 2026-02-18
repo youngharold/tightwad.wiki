@@ -64,6 +64,34 @@ Source machine (seeder, :9080)
 
 Key components: `manifest.py` (piece hashing, bitfield tracking), `swarm_transfer.py` (Starlette seeder + async httpx puller with rarest-first selection).
 
+## Docker Deployment
+
+The Docker image packages the proxy as a lightweight container (~100 MB). It's designed for proxy-only mode — users already have Ollama/llama-server running on their machines, Tightwad just coordinates between them.
+
+```
+┌─────────────────────────────────────────────────┐
+│  Docker container (tightwad)                    │
+│  ┌─────────────────────────────────────────┐    │
+│  │  tightwad proxy start                   │    │
+│  │  Config from TIGHTWAD_* env vars        │    │
+│  │  No YAML file needed                    │    │
+│  └────────────┬──────────────┬─────────────┘    │
+│               │              │                  │
+└───────────────┼──────────────┼──────────────────┘
+                │              │
+    ┌───────────▼───┐   ┌─────▼──────────┐
+    │ Draft server  │   │ Target server  │
+    │ (LAN, any hw) │   │ (LAN, big GPU) │
+    └───────────────┘   └────────────────┘
+```
+
+**Key design decisions:**
+- **`network_mode: host`** (Linux default) — the proxy needs to reach LAN servers. Bridge networking adds complexity for no benefit.
+- **Env var config** — zero files to manage. The `load_proxy_from_env()` fallback builds a `ProxyConfig` from `TIGHTWAD_*` env vars when no YAML exists.
+- **Proxy-only image** — no llama.cpp binaries, no model files, no RPC. Just the Python proxy (~10 lines Dockerfile).
+
+See [[Configuration]] for the full env var reference and Mac/Docker Desktop notes.
+
 ## RPC Cluster
 
 Tightwad manages a llama.cpp inference cluster where one machine acts as **coordinator** (runs `llama-server`) and others act as **workers** (run `rpc-server`). The coordinator loads the model and distributes transformer layers across all GPUs — local and remote — based on VRAM proportions.

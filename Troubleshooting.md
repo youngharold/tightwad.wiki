@@ -174,6 +174,117 @@ These are warnings (not failures) — a weird value might be intentional. But th
 
 ---
 
+## Docker Issues
+
+### Container Can't Reach LAN Servers
+
+**Symptom:** `docker run` starts but proxy immediately shows "Draft failed, falling back to target" or connection errors.
+
+**Cause:** Docker's default bridge network isolates the container from the host's LAN. Your Ollama/llama-server instances are on LAN IPs that the container can't reach.
+
+**Fixes:**
+1. **Linux:** Use `--network host` (the default in `docker-compose.yml`). This gives the container direct LAN access.
+2. **Mac/Docker Desktop:** `--network host` doesn't work. Use `-p 8088:8088` for port mapping. For servers on the Docker host, use `host.docker.internal` instead of `127.0.0.1` or `localhost`. For servers on other LAN machines, use their real IPs — Docker Desktop can route to the LAN.
+3. **Windows/Docker Desktop:** Same as Mac — use `-p 8088:8088` and `host.docker.internal`.
+
+### "Config file not found" in Docker
+
+**Symptom:** Container exits with `FileNotFoundError: Config file not found: /app/configs/cluster.yaml`
+
+**Cause:** The Docker image doesn't include `configs/cluster.yaml` (it's in `.dockerignore`). The image is designed to use env var config exclusively.
+
+**Fix:** Set `TIGHTWAD_DRAFT_URL` and `TIGHTWAD_TARGET_URL` env vars:
+```bash
+docker run --rm --network host \
+  -e TIGHTWAD_DRAFT_URL=http://192.168.1.10:11434 \
+  -e TIGHTWAD_TARGET_URL=http://192.168.1.20:11434 \
+  tightwad
+```
+
+Or mount a config file:
+```bash
+docker run --rm --network host \
+  -v /path/to/cluster.yaml:/app/configs/cluster.yaml \
+  tightwad
+```
+
+### Docker Compose Port Conflict
+
+**Symptom:** `docker compose up` fails with "port is already allocated".
+
+**Fix:** Either stop whatever is using port 8088, or change `TIGHTWAD_PORT` in `docker-compose.yml`:
+```yaml
+environment:
+  TIGHTWAD_PORT: "9088"
+```
+
+If using port mapping instead of host networking, also update the `ports` mapping.
+
+---
+
+## `tightwad init` Issues
+
+### No Servers Found
+
+**Symptom:** `tightwad init` completes but shows "No inference servers found".
+
+**Checks:**
+1. **Are the servers running?** Ollama must be started with `OLLAMA_HOST=0.0.0.0` to listen on all interfaces (not just localhost). llama-server needs `--host 0.0.0.0`.
+2. **Wrong subnet?** The auto-detection picks the first non-loopback IPv4 address and assumes /24. If you have multiple NICs or a non-standard subnet, use `--subnet`:
+   ```bash
+   tightwad init --subnet 10.0.0.0/24
+   ```
+3. **Firewall blocking scan?** The scanner does TCP connect probes on ports 11434, 8080, and 8081. Some firewalls block incoming connections. Temporarily disable the firewall on the server machines to test.
+4. **Non-standard port?** If your server uses a custom port (e.g., 8082), add it with `--port`:
+   ```bash
+   tightwad init --port 8082
+   ```
+
+### Scan Takes Too Long
+
+**Symptom:** `tightwad init` hangs or takes more than 10 seconds.
+
+**Cause:** The scanner probes 254 hosts × 3 ports with a 1.5s timeout each. If many hosts have filtered (not closed) ports, the scanner waits for each timeout.
+
+**Mitigation:** Use `--subnet` to narrow the range if you know which IPs to scan. The scanner uses 128 concurrent connections, so a clean /24 typically completes in 3-5 seconds.
+
+### Wrong Subnet Detected
+
+**Symptom:** `tightwad init` scans a different subnet than expected (e.g., a Docker bridge or VPN).
+
+**Fix:** Specify the correct subnet manually:
+```bash
+tightwad init --subnet 192.168.86.0/24
+```
+
+### "Only 1 server found"
+
+**Symptom:** The wizard says it needs at least 2 servers.
+
+**Cause:** Speculative decoding requires both a draft server and a target server. If you only have one machine, you need to run two model servers on it (e.g., Ollama on 11434 + llama-server on 8081).
+
+**Workaround for single-machine testing:**
+```bash
+# Terminal 1: large model
+OLLAMA_HOST=0.0.0.0 ollama run qwen3:32b
+
+# Terminal 2: small model on a different port
+llama-server -m qwen3-1.7b.gguf --port 8081 --host 0.0.0.0
+
+# Terminal 3: init will now find both
+tightwad init
+```
+
+### Generated Config Has Wrong Model Names
+
+**Symptom:** The config works for connectivity but the proxy fails with "model not found".
+
+**Cause:** If a server has no models loaded when scanned, the wizard asks you to type the model name manually. A typo here causes Ollama to return 404.
+
+**Fix:** Check loaded models with `ollama ps` (for Ollama) or `curl http://host:port/v1/models` (for llama-server). Edit the generated `configs/cluster.yaml` to fix the model name. Ollama model names use colons and tags (e.g., `qwen3:8b`, not `qwen3-8b`).
+
+---
+
 ## ROCm Build Fails
 
 **Common issues:**

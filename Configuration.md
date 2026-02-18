@@ -4,9 +4,14 @@ Tightwad reads its cluster topology and proxy settings from a YAML config file.
 
 ## Config Resolution
 
+Tightwad checks for configuration in this order:
+
 1. `tightwad -c /path/to/cluster.yaml` (CLI flag)
 2. `TIGHTWAD_CONFIG` environment variable
 3. `configs/cluster.yaml` in the project directory (default)
+4. **Environment variable fallback** — if no YAML file exists, Tightwad builds a proxy-only config from `TIGHTWAD_*` env vars (see below)
+
+This means Docker containers and quick tests can run without any config file at all.
 
 ## Full Reference
 
@@ -220,6 +225,85 @@ View with `tightwad logs` or `tightwad logs proxy`. Use `tightwad logs --clear` 
 
 ## Environment Variables
 
+### Config file path
+
 | Variable | Description |
 |----------|-------------|
 | `TIGHTWAD_CONFIG` | Path to cluster.yaml |
+
+### Proxy-only env var config (no YAML needed)
+
+When no YAML config file exists, Tightwad checks for `TIGHTWAD_DRAFT_URL` and `TIGHTWAD_TARGET_URL`. If both are set, a minimal proxy-only config is built from env vars. This is the primary config method for Docker deployments.
+
+| Variable | Maps to | Default |
+|----------|---------|---------|
+| `TIGHTWAD_DRAFT_URL` | `proxy.draft.url` | **required** |
+| `TIGHTWAD_DRAFT_MODEL` | `proxy.draft.model_name` | `"draft"` |
+| `TIGHTWAD_DRAFT_BACKEND` | `proxy.draft.backend` | `"ollama"` |
+| `TIGHTWAD_TARGET_URL` | `proxy.target.url` | **required** |
+| `TIGHTWAD_TARGET_MODEL` | `proxy.target.model_name` | `"target"` |
+| `TIGHTWAD_TARGET_BACKEND` | `proxy.target.backend` | `"ollama"` |
+| `TIGHTWAD_PORT` | `proxy.port` | `8088` |
+| `TIGHTWAD_HOST` | `proxy.host` | `"0.0.0.0"` |
+| `TIGHTWAD_MAX_DRAFT_TOKENS` | `proxy.max_draft_tokens` | `32` |
+
+**Example — proxy without any config file:**
+```bash
+TIGHTWAD_DRAFT_URL=http://192.168.1.10:11434 \
+TIGHTWAD_TARGET_URL=http://192.168.1.20:11434 \
+TIGHTWAD_DRAFT_MODEL=qwen3:8b \
+TIGHTWAD_TARGET_MODEL=qwen3:32b \
+tightwad proxy start
+```
+
+The env var fallback creates a minimal `ClusterConfig` with only the proxy populated (empty coordinator, no workers, no models). RPC cluster commands like `tightwad start` and `tightwad status` won't work in this mode — only proxy commands.
+
+**Precedence:** If a YAML config file exists (via `-c`, `$TIGHTWAD_CONFIG`, or default path), it is always used. Env vars are only checked when no YAML file is found.
+
+---
+
+## Docker Deployment
+
+Tightwad ships a `Dockerfile` and `docker-compose.yml` for containerized proxy deployment. The Docker image uses env var config exclusively — no volume mounts needed.
+
+### Docker Compose
+
+Edit `docker-compose.yml` with your server IPs and run:
+
+```bash
+docker compose up -d
+```
+
+The default compose file uses `network_mode: host` for direct LAN access (Linux). On Mac/Docker Desktop, you'll need to switch to port mapping — see comments in the file.
+
+### Docker run
+
+```bash
+docker build -t tightwad .
+docker run --rm --network host \
+  -e TIGHTWAD_DRAFT_URL=http://192.168.1.10:11434 \
+  -e TIGHTWAD_DRAFT_MODEL=qwen3:8b \
+  -e TIGHTWAD_TARGET_URL=http://192.168.1.20:11434 \
+  -e TIGHTWAD_TARGET_MODEL=qwen3:32b \
+  tightwad
+```
+
+### Mac/Docker Desktop notes
+
+`--network host` doesn't work on Mac. Instead:
+
+1. Use `-p 8088:8088` for port mapping
+2. Replace LAN IPs with `host.docker.internal` if the servers run on the Docker host
+3. If servers are on other LAN machines, use their real IPs — Docker Desktop routes to the LAN by default
+
+```bash
+docker run --rm -p 8088:8088 \
+  -e TIGHTWAD_DRAFT_URL=http://host.docker.internal:11434 \
+  -e TIGHTWAD_TARGET_URL=http://192.168.1.20:11434 \
+  -e TIGHTWAD_TARGET_MODEL=qwen3:32b \
+  tightwad
+```
+
+## Auto-Discovery with `tightwad init`
+
+Instead of writing YAML by hand, `tightwad init` scans your LAN for running inference servers, identifies Ollama and llama-server instances, and generates a config interactively. See [[CLI Reference]] for full documentation.

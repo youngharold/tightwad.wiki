@@ -10,6 +10,75 @@ tightwad [OPTIONS] COMMAND
 |--------|-------------|
 | `-c, --config PATH` | Path to cluster.yaml (default: `configs/cluster.yaml` or `$TIGHTWAD_CONFIG`) |
 
+## Setup
+
+### `tightwad init`
+
+Auto-discover inference servers on your LAN and generate a `cluster.yaml` config interactively.
+
+```
+tightwad init [--subnet 192.168.1.0/24] [--port 8082] [-o configs/cluster.yaml]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--subnet` | Manual subnet override (auto-detected from your network interface if omitted) |
+| `--port` | Additional ports to scan, repeatable (default: 11434, 8080, 8081) |
+| `-o, --output PATH` | Output config path (default: `configs/cluster.yaml`) |
+
+**What it does:**
+1. Scans your /24 subnet for open ports (11434, 8080, 8081)
+2. Identifies Ollama and llama-server instances
+3. Queries each server for loaded models
+4. Presents a table of discovered servers
+5. Prompts you to pick target (big model) and draft (small fast model)
+6. Generates and writes `cluster.yaml`
+
+```
+$ tightwad init
+Scanning LAN for inference servers...
+
+          Discovered Servers (192.168.86.0/24)
+┏━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━┓
+┃ # ┃ Host           ┃ Port  ┃ Backend ┃ Models        ┃ Status  ┃
+┡━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━┩
+│ 1 │ 192.168.86.36  │ 11434 │ ollama  │ qwen3:32b     │ healthy │
+│ 2 │ 192.168.86.250 │ 11434 │ ollama  │ qwen3:8b      │ healthy │
+│ 3 │ 192.168.86.36  │ 8080  │ llamacpp│ glm-4.7-flash │ healthy │
+└───┴────────────────┴───────┴─────────┴───────────────┴─────────┘
+Scan completed in 4.2s
+
+Select TARGET server:
+  1) 192.168.86.36:11434 (ollama)
+  2) 192.168.86.250:11434 (ollama)
+  3) 192.168.86.36:8080 (llamacpp)
+  Enter number (1-3): 1
+
+Select DRAFT server:
+  1) 192.168.86.36:11434 (ollama)
+  2) 192.168.86.250:11434 (ollama)
+  3) 192.168.86.36:8080 (llamacpp)
+  Enter number (1-3): 2
+
+Generated config:
+proxy:
+  host: 0.0.0.0
+  port: 8088
+  ...
+
+Write to configs/cluster.yaml? [Y/n] y
+
+Config written to configs/cluster.yaml
+
+Next steps:
+  tightwad doctor -c configs/cluster.yaml
+  tightwad proxy start -c configs/cluster.yaml
+```
+
+Asks for overwrite confirmation if the output file already exists.
+
+---
+
 ## Diagnostics
 
 ### `tightwad doctor`

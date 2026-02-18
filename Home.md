@@ -2,6 +2,23 @@
 
 Mixed-vendor GPU inference cluster manager with speculative decoding proxy.
 
+## Getting Started
+
+**Fastest path:** Docker with env vars (no config files):
+```bash
+docker run --rm --network host \
+  -e TIGHTWAD_DRAFT_URL=http://192.168.1.10:11434 \
+  -e TIGHTWAD_TARGET_URL=http://192.168.1.20:11434 \
+  ghcr.io/akivasolutions/tightwad
+```
+
+**Or** install and auto-discover servers:
+```bash
+pip install -e .
+tightwad init    # scans LAN, finds Ollama/llama-server, generates config
+tightwad proxy start
+```
+
 ## Three Modes
 
 1. **RPC Cluster** — Pool CUDA + ROCm GPUs across machines into a single inference endpoint using llama.cpp RPC
@@ -10,14 +27,14 @@ Mixed-vendor GPU inference cluster manager with speculative decoding proxy.
 
 ## Pages
 
-- [[Architecture]] — RPC cluster design, data flow, and tensor split calculation
+- [[Architecture]] — RPC cluster design, data flow, Docker deployment, and tensor split calculation
 - [[Speculative Decoding]] — How the proxy works, verification algorithm, use cases
 - [[Hardware Setup]] — Building llama.cpp for CUDA/ROCm workers and coordinator
-- [[Configuration]] — cluster.yaml reference (RPC cluster + proxy config)
-- [[CLI Reference]] — All commands and options (cluster + proxy)
+- [[Configuration]] — cluster.yaml reference, env var config, Docker deployment
+- [[CLI Reference]] — All commands and options (init, proxy, cluster, swarm)
 - [[Swarm Transfer]] — P2P model distribution (manifest, seeder, puller)
 - [[Benchmarking]] — Benchmark scripts, methodology, and published results
-- [[Troubleshooting]] — Common issues and fixes
+- [[Troubleshooting]] — Common issues and fixes (proxy, RPC, Docker, init wizard)
 - [[Network Optimization]] — Bandwidth tuning and layer placement
 - [[OpenClaw Integration]] — Registering Tightwad as an OpenClaw provider
 
