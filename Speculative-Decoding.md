@@ -146,7 +146,7 @@ If `fallback_on_draft_failure: true` (default), the proxy forwards requests dire
 
 ### Local Multi-GPU
 
-Draft on a consumer GPU ($200), verify on a larger GPU or multi-GPU rig. Example: Qwen3-8B on an RTX 2070 drafting for Qwen3-72B on 2x 7900 XTX.
+Draft on a consumer GPU ($200), verify on a larger GPU or multi-GPU rig. Example: Qwen3-8B on an RTX 2070 drafting for Qwen3-32B on 2x 7900 XTX.
 
 ### Cloud API Cost Reduction
 

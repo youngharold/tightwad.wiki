@@ -73,8 +73,8 @@ workers:
 
 # Models available for loading (RPC cluster)
 models:
-  qwen3-72b:                 # Model identifier (used with tightwad start -m)
-    path: /models/Qwen3-72B-Q4_K_M.gguf
+  qwen3-32b:                 # Model identifier (used with tightwad start -m)
+    path: /models/Qwen3-32B-Q4_K_M.gguf
     ctx_size: 8192           # Context window (default: 8192)
     predict: 4096            # Max tokens to predict (default: 4096)
     flash_attn: true         # Enable flash attention (default: true)

@@ -357,7 +357,7 @@ $ tightwad status
 
 Total VRAM: 76 GB across 4 GPUs
 Tensor split: [0.32, 0.32, 0.21, 0.16]
-Models: qwen3-72b, deepseek-r1-70b, llama3.3-70b
+Models: qwen3-32b, deepseek-r1-70b, llama3.3-70b
 ```
 
 ### `tightwad start`

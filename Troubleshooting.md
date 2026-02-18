@@ -27,7 +27,7 @@ rm ~/.tightwad/proxy.pid
 ### Low Acceptance Rate
 
 **Possible fixes:**
-1. Use same-family models (Qwen3-8B → Qwen3-72B, not Qwen3 → GLM)
+1. Use same-family models (Qwen3-8B → Qwen3-32B, not Qwen3 → GLM)
 2. Reduce `max_draft_tokens` — shorter drafts have higher acceptance rates
 3. For factual/deterministic prompts, acceptance is naturally higher than creative ones
 

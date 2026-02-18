@@ -29,9 +29,9 @@ For the speculative decoding proxy:
 Add models under `models` (or `agents.defaults.models`):
 
 ```json
-"tightwad/qwen3-72b": {
-  "id": "qwen3-72b",
-  "name": "Qwen3 72B (Tightwad Cluster)",
+"tightwad/qwen3-32b": {
+  "id": "qwen3-32b",
+  "name": "Qwen3 32B (Tightwad Cluster)",
   "provider": "tightwad"
 }
 ```
@@ -52,7 +52,7 @@ Override specific cron jobs or agents to use Tightwad models:
 
 ```json
 {
-  "model": "tightwad/qwen3-72b"
+  "model": "tightwad/qwen3-32b"
 }
 ```
 
@@ -70,4 +70,4 @@ Tightwad runs alongside existing providers:
 
 ## Model Hot-Swap via OpenClaw
 
-If you swap models with `tightwad swap deepseek-r1-70b`, the API endpoint stays the same but serves a different model. OpenClaw agents calling `tightwad/qwen3-72b` would get DeepSeek responses. To handle this cleanly, register each model as a separate OpenClaw model and only start the one you need, or implement a routing layer.
+If you swap models with `tightwad swap deepseek-r1-70b`, the API endpoint stays the same but serves a different model. OpenClaw agents calling `tightwad/qwen3-32b` would get DeepSeek responses. To handle this cleanly, register each model as a separate OpenClaw model and only start the one you need, or implement a routing layer.
