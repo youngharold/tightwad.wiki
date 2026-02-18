@@ -436,13 +436,15 @@ See [[Swarm Transfer]] for full architecture details.
 Start a P2P seeder HTTP server for a model file. If no manifest exists, one is created automatically. Serves pieces to pulling peers.
 
 ```
-tightwad swarm seed <model.gguf> [--port 9080] [--host 0.0.0.0]
+tightwad swarm seed <model.gguf> [--port 9080] [--host 0.0.0.0] [--token TOKEN] [--allowed-ips CIDR...]
 ```
 
 | Option | Description |
 |--------|-------------|
 | `--port N` | Seeder port (default: 9080) |
 | `--host ADDR` | Bind host (default: 0.0.0.0) |
+| `--token TOKEN` | Require Bearer token auth on all endpoints |
+| `--allowed-ips CIDR` | Restrict access to these IP ranges (repeatable, e.g. `192.168.86.0/24`) |
 
 The seeder exposes:
 - `GET /manifest` — manifest JSON
@@ -465,7 +467,7 @@ Starting swarm seeder...
 Pull a model from one or more swarm peers. Supports resume — if interrupted, re-running continues from where it left off. Uses rarest-first piece selection across all peers.
 
 ```
-tightwad swarm pull <dest.gguf> --manifest <path-or-url> --peer <url> [--peer <url>...] [--parallel 4]
+tightwad swarm pull <dest.gguf> --manifest <path-or-url> --peer <url> [--peer <url>...] [--parallel 4] [--token TOKEN]
 ```
 
 | Option | Description |
@@ -473,6 +475,7 @@ tightwad swarm pull <dest.gguf> --manifest <path-or-url> --peer <url> [--peer <u
 | `--manifest PATH_OR_URL` | Path or URL to manifest (required) |
 | `--peer URL` | Peer URL, repeatable (required, at least one) |
 | `--parallel N` | Max concurrent downloads (default: 4) |
+| `--token TOKEN` | Bearer token for authenticated seeders |
 
 ```
 $ tightwad swarm pull /tmp/Qwen3-32B.gguf \

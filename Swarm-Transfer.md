@@ -81,6 +81,57 @@ This enables:
 - **Partial seeding:** A machine with 50% of pieces can still seed those pieces to others
 - **Integrity verification:** `tightwad swarm status` verifies all pieces against the manifest
 
+## Security
+
+Swarm transfers run over plain HTTP on your LAN. Two optional security layers protect against unauthorized access:
+
+### Bearer Token Auth (`--token`)
+
+All seeder endpoints require a `Bearer <token>` header. Pullers must pass the same token. This prevents anyone on your LAN from pulling model files without authorization.
+
+```bash
+# Seeder
+tightwad swarm seed ~/models/Qwen3-32B.gguf --token mysecrettoken
+
+# Puller (same token)
+tightwad swarm pull ~/models/Qwen3-32B.gguf \
+  --manifest http://192.168.86.36:9080/manifest \
+  --peer http://192.168.86.36:9080 \
+  --token mysecrettoken
+```
+
+Without the correct token, all requests return `401 Unauthorized`.
+
+### IP Allowlist (`--allowed-ips`)
+
+Restrict which IPs can connect to the seeder. Accepts CIDR notation. Multiple entries allowed.
+
+```bash
+# Only allow your known workers
+tightwad swarm seed ~/models/Qwen3-32B.gguf \
+  --allowed-ips 192.168.86.0/24
+
+# Multiple ranges
+tightwad swarm seed ~/models/Qwen3-32B.gguf \
+  --allowed-ips 192.168.86.28/32 \
+  --allowed-ips 192.168.86.250/32 \
+  --token mysecrettoken
+```
+
+Requests from non-matching IPs return `403 Forbidden`. Token auth is checked first (if configured), then IP filtering.
+
+### Middleware Stack
+
+Both security layers are implemented as Starlette ASGI middleware, wrapping the seeder app:
+
+```
+Incoming request → TokenAuthMiddleware → IPFilterMiddleware → Seeder App
+```
+
+If neither `--token` nor `--allowed-ips` is set, the seeder is open (backward compatible).
+
+---
+
 ## Usage
 
 ### Distribute a model to your cluster
@@ -91,20 +142,22 @@ This enables:
 # 1. Generate manifest (once per model)
 tightwad manifest create ~/models/Qwen3-32B-Q4_K_M.gguf
 
-# 2. Start seeding
-tightwad swarm seed ~/models/Qwen3-32B-Q4_K_M.gguf --port 9080
+# 2. Start seeding (with optional auth)
+tightwad swarm seed ~/models/Qwen3-32B-Q4_K_M.gguf --port 9080 \
+  --token mysecrettoken --allowed-ips 192.168.86.0/24
 ```
 
 **On each worker:**
 
 ```bash
-# 3. Pull the model
+# 3. Pull the model (pass token if seeder requires it)
 tightwad swarm pull ~/models/Qwen3-32B-Q4_K_M.gguf \
   --manifest http://192.168.86.36:9080/manifest \
-  --peer http://192.168.86.36:9080
+  --peer http://192.168.86.36:9080 \
+  --token mysecrettoken
 
 # 4. Start seeding too (optional, helps other workers)
-tightwad swarm seed ~/models/Qwen3-32B-Q4_K_M.gguf --port 9080
+tightwad swarm seed ~/models/Qwen3-32B-Q4_K_M.gguf --port 9080 --token mysecrettoken
 ```
 
 **Multi-peer pull (faster):**
@@ -115,7 +168,8 @@ tightwad swarm pull ~/models/Qwen3-32B-Q4_K_M.gguf \
   --manifest http://192.168.86.36:9080/manifest \
   --peer http://192.168.86.36:9080 \
   --peer http://192.168.86.250:9080 \
-  --parallel 8
+  --parallel 8 \
+  --token mysecrettoken
 ```
 
 ### Check status
