@@ -7,6 +7,7 @@ Tightwad includes benchmark scripts to measure speculative decoding acceptance r
 | Script | Purpose | Draft Source | Target Source |
 |--------|---------|-------------|---------------|
 | `scripts/benchmark_proxy.py` | Multi-config benchmark (local Ollama + cloud APIs) | Ollama or llamacpp (LAN) | Ollama, llamacpp, or OpenRouter |
+| `scripts/benchmark_families.py` | Cross-family cloud benchmarks (Qwen3, Llama) | Local llama-server | OpenRouter API |
 | `scripts/benchmark_openrouter.py` | Llama 3.1 8B → 405B via OpenRouter | Local llama-server | OpenRouter API |
 | `scripts/benchmark.sh` | Quick proxy health + acceptance rate check | Running proxy | Running proxy |
 
@@ -140,6 +141,55 @@ Saves JSON to `benchmark_llama_openrouter.json` with per-prompt and per-category
 
 **Key finding:** Over cloud APIs, the per-round network latency (~3-8s per OpenRouter call) makes speculative decoding slower than baseline, despite 18.9% acceptance. Spec decoding only speeds things up when both models are local or very low-latency.
 
+### Same-Family, Cloud (Llama 3.1 8B → Llama 3.1 70B, OpenRouter)
+
+| Category | Acceptance | Notes |
+|----------|:----------:|-------|
+| Creative | 29.7% | Haiku matched well |
+| List | 24.2% | Formatting overlap |
+| Code | 9.3% | Different implementations |
+| Reasoning | 8.7% | Step divergence |
+| Factual | 7.4% | Phrasing varies |
+| **Overall** | **9.9%** | Smaller target, more divergence than 405B |
+
+### Same-Family, Cloud (Qwen3 1.7B → Qwen3-235B-A22B, OpenRouter)
+
+| Category | Acceptance | Notes |
+|----------|:----------:|-------|
+| Factual | 14.5% | Best category |
+| Reasoning | 13.8% | Math overlap |
+| Code | 6.5% | Different styles |
+| Creative | 5.2% | Low |
+| List | 2.0% | Formatting diverges |
+| **Overall** | **6.6%** | 1.7B too small for 235B target |
+
+### Same-Family, Cloud (Qwen3 1.7B → Qwen3.5-397B-A17B, OpenRouter)
+
+| Category | Acceptance | Notes |
+|----------|:----------:|-------|
+| Code | 16.9% | Best category |
+| Factual | 10.5% | Moderate |
+| List | 8.5% | Some overlap |
+| Reasoning | 4.4% | Low |
+| Creative | 0.0% | No match |
+| **Overall** | **10.8%** | Slightly better than 235B |
+
+### All Cloud Results Summary
+
+| Draft | Target | Size Gap | Acceptance |
+|-------|--------|:--------:|:----------:|
+| Llama 3.1 8B | Llama 3.1 405B | 50x | **18.9%** |
+| Qwen3 1.7B | Qwen3.5 397B | 233x | **10.8%** |
+| Llama 3.1 8B | Llama 3.1 70B | 9x | **9.9%** |
+| Qwen3 1.7B | Qwen3 235B | 138x | **6.6%** |
+| Qwen3 8B | Llama 3.3 70B | cross | **~3%** |
+
+**Key findings:**
+- Cloud API latency (~3-8s per round) negates wall-clock speedup in all cases
+- Draft model size matters — 8B drafts outperform 1.7B drafts against large targets
+- Larger targets don't necessarily mean lower acceptance (405B beat 70B with the same 8B draft)
+- Cross-family is dead (~3%) regardless of model size
+
 ### Cross-Family (Qwen3-8B → Llama 3.3 70B)
 
 | Acceptance | ~3% |
@@ -156,28 +206,67 @@ Cross-family drafting is not viable — different training data produces complet
 | Llama 3.3 70B pool direct | 2.2 tok/s | — |
 | Llama 3.3 70B pool + spec | 4.1 tok/s | **1.86x** |
 
+## benchmark_families.py — Multi-Family Cloud Benchmark
+
+Tests multiple model families against OpenRouter targets. Handles per-family chat templates, thinking mode suppression (`/no_think` for Qwen3), and `<think>` block stripping.
+
+### Run
+
+```bash
+# List available configs
+.venv/bin/python scripts/benchmark_families.py --list
+
+# Run a specific config
+OPENROUTER_API_KEY="sk-or-..." .venv/bin/python scripts/benchmark_families.py --config qwen3-235b
+
+# Run all configs (switches draft model between runs)
+OPENROUTER_API_KEY="sk-or-..." .venv/bin/python scripts/benchmark_families.py
+```
+
+### Available Configs
+
+| Config Key | Draft (local) | Target (OpenRouter) |
+|------------|--------------|---------------------|
+| `qwen3-235b` | Qwen3-1.7B | qwen/qwen3-235b-a22b |
+| `qwen3.5-397b` | Qwen3-1.7B | qwen/qwen3.5-397b-a17b |
+| `llama-70b` | Llama 3.1 8B | meta-llama/llama-3.1-70b-instruct |
+| `llama-405b` | Llama 3.1 8B | meta-llama/llama-3.1-405b-instruct |
+
+**Note:** You must start the correct local draft server for each config. Qwen configs need Qwen3-1.7B, Llama configs need Llama 3.1 8B.
+
 ## Adding New Benchmarks
 
-To add a new model pair:
+### Using benchmark_families.py (recommended for OpenRouter)
 
-1. Edit `scripts/benchmark_proxy.py` and add a config tuple to the `configs` list in `main()`:
+Add a new entry to the `CONFIGS` dict in `scripts/benchmark_families.py`:
+
+```python
+CONFIGS = {
+    "my-config": {
+        "name": "MyDraft → MyTarget (OpenRouter)",
+        "draft_model": "MyDraft-8B",
+        "draft_gguf": "~/models/MyDraft-8B.gguf",
+        "draft_url": "http://127.0.0.1:8081",
+        "target_model": "provider/model-id",
+        "template": my_template_fn,      # chat template for local draft
+        "stop_tokens": ["<|eot_id|>"],    # stop tokens for the draft family
+        "system_message": "...",          # optional, e.g. "/no_think" for Qwen3
+    },
+}
+```
+
+### Using benchmark_proxy.py (for local/mixed backends)
+
+Add a config tuple to the `configs` list in `main()`:
 
 ```python
 configs = [
-    # ... existing configs ...
     (
         "MyDraft → MyTarget (description)",
         {"url": "http://...", "model": "draft-model", "backend": "ollama"},
         {"url": "http://...", "model": "target-model", "backend": "openai", "api_key": OPENROUTER_KEY},
     ),
 ]
-```
-
-2. Run the benchmark and save results:
-
-```bash
-.venv/bin/python scripts/benchmark_proxy.py
-cp benchmark_results.json benchmarks/benchmark_<description>.json
 ```
 
 ## Methodology Notes
