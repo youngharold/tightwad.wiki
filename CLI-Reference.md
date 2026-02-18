@@ -10,6 +10,97 @@ tightwad [OPTIONS] COMMAND
 |--------|-------------|
 | `-c, --config PATH` | Path to cluster.yaml (default: `configs/cluster.yaml` or `$TIGHTWAD_CONFIG`) |
 
+## Diagnostics
+
+### `tightwad doctor`
+
+Run a full diagnostic check of your cluster setup: configuration, binaries, model files, network connectivity, running services, and version compatibility.
+
+```
+tightwad doctor [--fix] [--json]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--fix` | Show suggested fix commands for each failure or warning |
+| `--json` | Output machine-readable JSON report (for scripting) |
+
+**Exit code:** 0 if all checks pass, 1 if any check fails.
+
+```
+$ tightwad doctor --fix
+──────────────────────────────── Configuration ─────────────────────────────────
+  ✓ Config file  /home/user/tightwad/configs/cluster.yaml
+  ✓ YAML parse
+  ✓ Models defined  2 model(s): qwen3-32b, llama3.3-70b
+  ✓ Workers defined  2 worker(s), 2 remote GPU(s)
+
+─────────────────────────────────── Binaries ───────────────────────────────────
+  ✓ Coordinator binary  llama-server → /usr/local/bin/llama-server
+  ✗ RPC server binary  rpc-server.exe not found
+      → Install llama.cpp and ensure 'rpc-server.exe' is in PATH or use an absolute path in config
+
+──────────────────────────────────── Models ────────────────────────────────────
+  ○ Model: qwen3-32b  C:/Users/jarvis/models/Qwen3-32B-Q4_K_M.gguf (remote path, not checkable locally)
+  ✓ Tensor split  [0.31, 0.23, 0.15, 0.31] (52 GB total across 4 GPUs)
+
+─────────────────────────────────── Network ────────────────────────────────────
+  ✓ RPC 192.168.86.250:50052  RTX 2070 — 1.2ms
+  ! RPC 192.168.86.28:50052  Apple M2 Metal — 15.7ms (>10ms, WiFi?)
+      → Use wired Ethernet for best RPC performance
+
+─────────────────────────────────── Services ───────────────────────────────────
+  ✓ Coordinator process  PID 54321
+  ✓ Coordinator /health  http://127.0.0.1:8090/health
+  ○ Proxy process  Not started (tightwad proxy start)
+
+─────────────────────────────────── Versions ───────────────────────────────────
+  ✓ Local llama-server  version: 1.2.3 (abc1234)
+  ✓ Worker 192.168.86.250  version: 1.2.3 (abc1234)
+  ○ Worker 192.168.86.28  No ssh_user configured — cannot check remote version
+
+1 check(s) failed.  (10 passed, 1 failed, 1 warnings, 3 skipped)
+Run with --fix to see suggested fixes.
+```
+
+**Check sections (in order):**
+
+| Section | What it checks |
+|---------|---------------|
+| Configuration | Config file exists, YAML parses, models and workers defined |
+| Binaries | `coordinator_binary` and `rpc_server_binary` findable via PATH or absolute path |
+| Models | Model files exist locally (Windows paths on Mac → SKIP), tensor split sums to ~1.0 |
+| Network | TCP ping each worker RPC port, latency >10ms warns about WiFi |
+| Services | PID files for coordinator/proxy, HTTP health endpoints, draft/target reachability |
+| Versions | Local `llama-server --version`, SSH to workers for remote version, mismatch warnings |
+
+**JSON output** (`--json`) returns a structured report suitable for CI or monitoring:
+
+```bash
+tightwad doctor --json | python -m json.tool
+```
+
+```json
+{
+  "passed": false,
+  "sections": [
+    {
+      "title": "Configuration",
+      "results": [
+        {"name": "Config file", "status": "pass", "detail": "...", "fix": "", "data": {}}
+      ]
+    }
+  ]
+}
+```
+
+**Cross-platform notes:**
+- Windows model paths (`C:/...`) detected on Mac/Linux are reported as SKIP, not FAIL
+- SSH version checks use `BatchMode=yes` to avoid hanging on passphrase prompts
+- Firewall hints are platform-specific (macOS `socketfilterfw`, Linux `ufw`)
+
+---
+
 ## Speculative Decoding Proxy Commands
 
 ### `tightwad proxy start`

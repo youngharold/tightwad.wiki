@@ -1,5 +1,7 @@
 # Troubleshooting
 
+> **Start here:** Run `tightwad doctor --fix` for an automated diagnostic of your setup. It checks config, binaries, network, services, and version compatibility — and suggests fixes for each issue found.
+
 ## Speculative Proxy Issues
 
 ### Draft Always Fails / Falling Back to Target
