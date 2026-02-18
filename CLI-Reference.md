@@ -400,6 +400,65 @@ Measures:
 
 Requires the coordinator to be running.
 
+## Model Distribution
+
+### `tightwad distribute`
+
+Distribute a model to all worker machines. Supports two methods: **rsync** (single-source push) and **swarm** (P2P transfer). By default, auto-selects based on file size.
+
+```
+tightwad distribute MODEL [--method auto|rsync|swarm] [--token TOKEN] [-t host:/path] [--dry-run]
+```
+
+| Option | Description |
+|--------|-------------|
+| `--method` | Transfer method: `auto` (default), `rsync`, or `swarm` |
+| `--token TOKEN` | Bearer token for swarm auth (ignored for rsync) |
+| `-t, --target host:/path` | Override: send to a specific host:path instead of all workers |
+| `--dry-run` | Preview transfers without executing |
+
+**Auto-selection:** Files < 1 GB use rsync. Files >= 1 GB use swarm (P2P scales better for large models).
+
+**Swarm flow** (when `--method swarm`):
+1. Creates a manifest if one doesn't exist
+2. Starts a seeder on the local machine (background)
+3. SSHes into each worker and runs `tightwad swarm pull`
+4. Waits for all workers to finish
+5. Stops the seeder
+
+```
+$ tightwad distribute qwen3-32b --method swarm --token secret
+Auto-selected method: swarm
+Creating swarm manifest...
+Manifest created: 282 pieces
+Starting seeder on 192.168.86.36:9080...
+Distributing Qwen3-32B-Q4_K_M.gguf to 2 target(s) via swarm...
+
+⠋ 192.168.86.250 (2070): pulling via swarm...  ████████████████ 100%
+⠋ 192.168.86.28 (M2): pulling via swarm...     ████████████████ 100%
+
+All 2 transfer(s) complete.
+```
+
+**Prerequisites for swarm mode:**
+- Workers must have `tightwad` installed and on PATH
+- Workers must have `model_dir` set in cluster.yaml
+- SSH access to workers (uses `ssh_user` from config, `BatchMode=yes`)
+
+**rsync mode** (existing behavior):
+
+```
+$ tightwad distribute qwen3-32b --method rsync
+Distributing Qwen3-32B-Q4_K_M.gguf to 2 target(s) via rsync...
+
+⠋ 192.168.86.250 (2070): transferring...  ████████████████ 100%
+⠋ 192.168.86.28 (M2): transferring...     ████████████████ 100%
+
+All 2 transfer(s) complete.
+```
+
+---
+
 ## Manifest Commands
 
 ### `tightwad manifest create`
