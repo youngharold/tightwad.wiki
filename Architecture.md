@@ -48,6 +48,22 @@ RPC GPU Pool (:8090) — 4070+3060+2070+M2
 - Draft must be **same model family** as target (e.g., Qwen3-1.7B → Qwen3-32B)
 - Target URL points to the **RPC pool coordinator**, not a single-machine server
 
+## Swarm Transfer — P2P Model Distribution
+
+See [[Swarm Transfer]] for full details. The swarm protocol distributes GGUF models to workers using BitTorrent-style chunked P2P transfer instead of single-source rsync.
+
+```
+Source machine (seeder, :9080)
+    │ serves 64 MB pieces over HTTP
+    ├──► Worker 1 (puller) ──► becomes seeder too
+    ├──► Worker 2 (puller) ──► becomes seeder too
+    │                          │
+    │                          └──► Worker 3 (pulls from source + worker 2)
+    └──► Worker 4 (puller)
+```
+
+Key components: `manifest.py` (piece hashing, bitfield tracking), `swarm_transfer.py` (Starlette seeder + async httpx puller with rarest-first selection).
+
 ## RPC Cluster
 
 Tightwad manages a llama.cpp inference cluster where one machine acts as **coordinator** (runs `llama-server`) and others act as **workers** (run `rpc-server`). The coordinator loads the model and distributes transformer layers across all GPUs — local and remote — based on VRAM proportions.
@@ -154,5 +170,6 @@ Run `rpc-server --help` or start without `--device` to see the "No devices found
 |-----------|----------|
 | RPC Coordinator | `~/.tightwad/coordinator.pid` |
 | Speculative Proxy | `~/.tightwad/proxy.pid` |
+| Swarm Seeder | `~/.tightwad/swarm-<model>.pid` |
 
-Both can run simultaneously. The CLI checks PID files for start/stop/status operations. If a process dies unexpectedly, stale PID files are cleaned up automatically on the next command.
+All can run simultaneously. The CLI checks PID files for start/stop/status operations. If a process dies unexpectedly, stale PID files are cleaned up automatically on the next command.
