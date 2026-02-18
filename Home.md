@@ -22,7 +22,7 @@ tightwad proxy start
 ## Three Modes
 
 1. **RPC Cluster** — Pool CUDA + ROCm GPUs across machines into a single inference endpoint using llama.cpp RPC
-2. **Speculative Decoding Proxy** — A fast draft model proposes tokens, a large target model verifies them in batch. Output quality identical to the target model alone, 2-3x faster.
+2. **Speculative Decoding Proxy** — A fast draft model proposes tokens, a large target model verifies them in batch. Output quality identical to the target model alone, 2-3x faster. Includes a **live web dashboard** at `/dashboard` with server health, SVG charts, and per-request timing.
 3. **Swarm Transfer** — BitTorrent-style P2P model distribution. Split GGUF files into 64 MB pieces with SHA256 hashes, pull from any peer that has pieces.
 
 ## Pages

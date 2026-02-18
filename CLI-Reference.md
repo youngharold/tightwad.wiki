@@ -241,6 +241,7 @@ Starting speculative decoding proxy...
   Target: qwen3-32b @ http://192.168.86.36:8080
   Max draft tokens: 32
   Listening on: 0.0.0.0:8088
+  Dashboard: http://127.0.0.1:8088/dashboard
 ```
 
 **Multi-drafter:**
@@ -254,9 +255,12 @@ Starting speculative decoding proxy...
   Target: qwen3-32b @ http://192.168.86.36:8080
   Max draft tokens: 32
   Listening on: 0.0.0.0:8088
+  Dashboard: http://127.0.0.1:8088/dashboard
 ```
 
 The proxy runs in the foreground (uvicorn). PID is written to `~/.tightwad/proxy.pid`.
+
+A **live monitoring dashboard** is always available at `/dashboard` when the proxy runs — server health, SVG charts (acceptance rate + tokens/round), and a per-request timing log. See [[Architecture#Live Dashboard]] for details.
 
 ### `tightwad proxy stop`
 

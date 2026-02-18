@@ -192,6 +192,43 @@ Run `rpc-server --help` or start without `--device` to see the "No devices found
 
 `tightwad swap <model>` stops the coordinator and restarts with a different model. RPC workers are stateless (they just expose GPU compute) so they don't need to restart. This makes model switching fast — only the coordinator needs to reload.
 
+## Live Dashboard
+
+The proxy includes a built-in web dashboard at `/dashboard` — always available when the proxy is running, no extra process or port needed.
+
+```
+GET /dashboard          → Single-page HTML dashboard
+GET /v1/tightwad/events → SSE stream (stats + health every 2s)
+GET /v1/tightwad/history → JSON of recent request records (max 50)
+```
+
+**Layout:**
+```
+┌──────────────────────────────────────────────┐
+│ TIGHTWAD DASHBOARD               uptime: 2h  │
+├─────────────────────┬────────────────────────┤
+│ Server Health       │ Speculation Stats      │
+│ ● Target: alive     │ ╭─────────────────╮    │
+│ ● Draft: alive      │ │  acceptance rate │    │
+│   Wins: 42          │ │  SVG line chart  │    │
+│                     │ ╰─────────────────╯    │
+├─────────────────────┴────────────────────────┤
+│ Request Log                                   │
+│ Time │Rounds│Drafted│Accepted│Rate│Draft/Verify│
+│ ...  │ ...  │ ...   │ ...    │... │ ...ms      │
+└──────────────────────────────────────────────┘
+```
+
+**Features:**
+- **Server health cards** — colored dots (green/red) for target and all drafters, model names, backend type, drafter win counts. Updated every 2s via SSE.
+- **Live SVG charts** — acceptance rate (green, 0-100%) and tokens/round (blue) as rolling 2-minute polylines. Pure SVG, no CDN dependencies.
+- **Request log table** — per-request timing breakdown (draft_ms, verify_ms, total_ms), color-coded acceptance rate cells (green >70%, yellow 40-70%, red <40%). Capped at 50 rows, newest first.
+- **SSE auto-reconnect** — uses `EventSource` API with built-in reconnect. Dashboard shows "reconnecting..." on connection loss.
+
+**Zero new dependencies.** Dashboard is served by the existing Starlette app using `starlette.responses.HTMLResponse` and `StreamingResponse`. The HTML/CSS/JS is a single inline constant (~250 lines).
+
+**Implementation:** `tightwad/dashboard.py` provides three handlers registered in `create_app()`. Request timing is captured via `RequestRecord` dataclass (ring buffer of 50) with per-round `draft_ms`/`verify_ms` accumulated across the speculation loop.
+
 ## PID Management
 
 | Component | PID File |
