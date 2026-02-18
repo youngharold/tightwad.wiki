@@ -89,6 +89,8 @@ The Docker image packages the proxy as a lightweight container (~100 MB). It's d
 - **`network_mode: host`** (Linux default) — the proxy needs to reach LAN servers. Bridge networking adds complexity for no benefit.
 - **Env var config** — zero files to manage. The `load_proxy_from_env()` fallback builds a `ProxyConfig` from `TIGHTWAD_*` env vars when no YAML exists.
 - **Proxy-only image** — no llama.cpp binaries, no model files, no RPC. Just the Python proxy (~10 lines Dockerfile).
+- **Healthcheck** — `python -c "import httpx; ..."` hits `/v1/models` every 10s (curl not in `python:3.12-slim`, httpx is already installed). Compose marks the container unhealthy after 5 consecutive failures.
+- **Persistent logs** — `./logs:/root/.tightwad/logs` volume mount keeps proxy logs across container restarts. Without this, logs vanish when the container is recreated.
 
 See [[Configuration]] for the full env var reference and Mac/Docker Desktop notes.
 

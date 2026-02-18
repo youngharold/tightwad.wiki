@@ -264,7 +264,7 @@ The env var fallback creates a minimal `ClusterConfig` with only the proxy popul
 
 ## Docker Deployment
 
-Tightwad ships a `Dockerfile` and `docker-compose.yml` for containerized proxy deployment. The Docker image uses env var config exclusively — no volume mounts needed.
+Tightwad ships a `Dockerfile` and `docker-compose.yml` for containerized proxy deployment.
 
 ### Docker Compose
 
@@ -274,7 +274,10 @@ Edit `docker-compose.yml` with your server IPs and run:
 docker compose up -d
 ```
 
-The default compose file uses `network_mode: host` for direct LAN access (Linux). On Mac/Docker Desktop, you'll need to switch to port mapping — see comments in the file.
+The default compose file includes:
+- **`network_mode: host`** for direct LAN access (Linux). On Mac/Docker Desktop, switch to port mapping — see comments in the file.
+- **Healthcheck** — polls `/v1/models` every 10s via Python httpx (curl isn't in the slim image). Container is marked unhealthy after 5 consecutive failures.
+- **Log volume** — mounts `./logs/` to `/root/.tightwad/logs` so proxy logs persist across container restarts. View with `tail -f ./logs/proxy.log` or `docker compose logs -f`.
 
 ### Docker run
 
