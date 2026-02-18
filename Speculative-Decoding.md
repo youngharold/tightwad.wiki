@@ -290,6 +290,7 @@ The sweet spot is **32** — fewer rounds reduce HTTP overhead, but too many dra
 | Qwen3-8B (2070, Ollama) | Qwen3-32B (4070, Ollama) | 60.9% | — | Text-match only |
 | **Multi-drafter (3 machines)** | **Qwen3-32B (4070, llamacpp)** | **100%** | — | **3 drafters racing in parallel** |
 | **Qwen3-1.7B (M4 CPU)** | **Qwen3-32B (4-GPU RPC pool)** | **100%** | **1.8x** | **Combined mode: speculation over pool** |
+| Llama 3.1 8B (local llamacpp) | Llama 3.1 405B (OpenRouter) | 18.9% | — | Same-family over cloud API |
 | Cross-family (Qwen→Llama) | — | ~3% | — | Different tokenizers, not viable |
 
 **Key findings:**

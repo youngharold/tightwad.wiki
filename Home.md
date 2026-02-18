@@ -16,6 +16,7 @@ Mixed-vendor GPU inference cluster manager with speculative decoding proxy.
 - [[Configuration]] — cluster.yaml reference (RPC cluster + proxy config)
 - [[CLI Reference]] — All commands and options (cluster + proxy)
 - [[Swarm Transfer]] — P2P model distribution (manifest, seeder, puller)
+- [[Benchmarking]] — Benchmark scripts, methodology, and published results
 - [[Troubleshooting]] — Common issues and fixes
 - [[Network Optimization]] — Bandwidth tuning and layer placement
 - [[OpenClaw Integration]] — Registering Tightwad as an OpenClaw provider
