@@ -291,6 +291,9 @@ The sweet spot is **32** — fewer rounds reduce HTTP overhead, but too many dra
 | **Multi-drafter (3 machines)** | **Qwen3-32B (4070, llamacpp)** | **100%** | — | **3 drafters racing in parallel** |
 | **Qwen3-1.7B (M4 CPU)** | **Qwen3-32B (4-GPU RPC pool)** | **100%** | **1.8x** | **Combined mode: speculation over pool** |
 | Llama 3.1 8B (local llamacpp) | Llama 3.1 405B (OpenRouter) | 18.9% | — | Same-family over cloud API |
+| Qwen3 1.7B (local llamacpp) | Qwen3.5 397B (OpenRouter) | 10.8% | — | 1.7B too small for 397B target |
+| Llama 3.1 8B (local llamacpp) | Llama 3.1 70B (OpenRouter) | 9.9% | — | Surprisingly worse than 405B |
+| Qwen3 1.7B (local llamacpp) | Qwen3 235B (OpenRouter) | 6.6% | — | 1.7B too small for 235B target |
 | Cross-family (Qwen→Llama) | — | ~3% | — | Different tokenizers, not viable |
 
 **Key findings:**
@@ -300,6 +303,8 @@ The sweet spot is **32** — fewer rounds reduce HTTP overhead, but too many dra
 - Multi-drafter parallelism achieves 100% acceptance by racing the best candidate from N drafters
 - Combined mode (speculation over RPC pool) achieves 1.8x speedup over pool-only — making models that don't fit on one machine actually usable
 - **llamacpp backend is CRITICAL** for prompt-append verification. Ollama falls back to text-match which provides NO batch speedup (1.4 tok/s vs 5.4 tok/s)
+- **Draft model size matters for cloud targets** — 1.7B drafts get 6-11% against 200B+ targets, while 8B drafts get 10-19% against similar-sized targets
+- **Cloud API latency negates wall-clock speedup** — even with 19% acceptance, per-round network latency makes spec slower than baseline over the internet
 
 ## PID Management
 
