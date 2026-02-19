@@ -14,10 +14,13 @@ tightwad [OPTIONS] COMMAND
 
 ### `tightwad init`
 
-Auto-discover inference servers on your LAN and generate a `cluster.yaml` config interactively.
+Auto-discover inference servers on your LAN and generate a `cluster.yaml` config. Supports both interactive (LAN scan) and non-interactive (direct URL) modes.
 
 ```
 tightwad init [--subnet 192.168.1.0/24] [--port 8082] [-o configs/cluster.yaml]
+              [--draft-url URL] [--draft-model NAME] [--draft-backend TYPE]
+              [--target-url URL] [--target-model NAME] [--target-backend TYPE]
+              [--max-draft-tokens N] [-y]
 ```
 
 | Option | Description |
@@ -25,6 +28,44 @@ tightwad init [--subnet 192.168.1.0/24] [--port 8082] [-o configs/cluster.yaml]
 | `--subnet` | Manual subnet override (auto-detected from your network interface if omitted) |
 | `--port` | Additional ports to scan, repeatable (default: 11434, 8080, 8081) |
 | `-o, --output PATH` | Output config path (default: `configs/cluster.yaml`) |
+| `--draft-url URL` | Draft server URL — enables non-interactive mode |
+| `--draft-model NAME` | Draft model name (required with `--draft-url`) |
+| `--draft-backend TYPE` | Draft backend: `ollama` or `llamacpp` (auto-detected from port if omitted) |
+| `--target-url URL` | Target server URL — enables non-interactive mode |
+| `--target-model NAME` | Target model name (required with `--target-url`) |
+| `--target-backend TYPE` | Target backend: `ollama` or `llamacpp` (auto-detected from port if omitted) |
+| `--max-draft-tokens N` | Max draft tokens (default: 32) |
+| `-y, --yes` | Skip all confirmation prompts (overwrite existing files) |
+
+**Non-interactive mode** (when `--draft-url` and `--target-url` are both provided):
+- Skips LAN scanning entirely
+- Requires `--draft-model` and `--target-model`
+- Auto-detects backend from port (11434 → ollama, else → llamacpp), overridable with explicit flags
+- If output file exists: errors unless `-y` is set
+- Designed for AI agents, CI/CD, and scripted setups
+
+```bash
+# Agent-friendly one-liner
+tightwad init \
+  --draft-url http://192.168.86.250:11434 \
+  --draft-model qwen3:8b \
+  --target-url http://192.168.86.36:11434 \
+  --target-model qwen3:32b \
+  -y
+
+# Explicit backends + custom draft tokens
+tightwad init \
+  --draft-url http://192.168.86.250:8081 \
+  --draft-model qwen3-8b \
+  --draft-backend llamacpp \
+  --target-url http://192.168.86.36:8080 \
+  --target-model qwen3-32b \
+  --target-backend llamacpp \
+  --max-draft-tokens 64 \
+  -y -o configs/cluster.yaml
+```
+
+**Interactive mode** (default, when URLs are not provided):
 
 **What it does:**
 1. Scans your /24 subnet for open ports (11434, 8080, 8081)

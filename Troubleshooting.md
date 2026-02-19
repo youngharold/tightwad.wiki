@@ -285,6 +285,42 @@ tightwad init
 
 ---
 
+## ROCm Multi-GPU Hangs
+
+**Symptom:** llama-server hangs during model loading or generation on ROCm with 2+ GPUs. No error message — just freezes.
+
+**Cause:** AMD's SDMA (System DMA) engine and hardware queue scheduling interact poorly on certain motherboards (especially PCIe 2.0 boards without Resizable BAR / Above 4G Decoding).
+
+**Fix:** As of v0.1.4, Tightwad **auto-injects** the correct environment variables for `hip` backends with 2+ GPUs:
+
+```
+HSA_ENABLE_SDMA=0
+GPU_MAX_HW_QUEUES=1
+```
+
+If you're using Tightwad's coordinator management (`tightwad start`), this happens automatically. If you're running llama-server manually, set these env vars:
+
+```bash
+HSA_ENABLE_SDMA=0 GPU_MAX_HW_QUEUES=1 llama-server -m model.gguf --no-mmap --no-warmup ...
+```
+
+You may also need `--no-mmap` and `--no-warmup` on PCIe 2.0 boards — add them via `extra_args` in your coordinator config:
+
+```yaml
+coordinator:
+  backend: hip
+  extra_args: ["--no-mmap", "--no-warmup"]
+```
+
+**Override presets:** If your board handles SDMA fine and you want to disable the preset, set it explicitly:
+
+```yaml
+coordinator:
+  backend: hip
+  env:
+    HSA_ENABLE_SDMA: "1"
+```
+
 ## ROCm Build Fails
 
 **Common issues:**

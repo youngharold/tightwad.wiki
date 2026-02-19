@@ -77,7 +77,7 @@ models:
     path: /models/Qwen3-32B-Q4_K_M.gguf
     ctx_size: 8192           # Context window (default: 8192)
     predict: 4096            # Max tokens to predict (default: 4096)
-    flash_attn: true         # Enable flash attention (default: true)
+    flash_attn: true         # true/false, or "on"/"off"/"auto" (default: true)
     default: true            # Load this model by default
 
   deepseek-r1-70b:
@@ -119,6 +119,50 @@ Number of tokens the draft model generates per speculation round. Higher values 
 ### `proxy.fallback_on_draft_failure`
 
 When `true` (default), the proxy forwards requests directly to the target if the draft server is unreachable. The proxy stays up but runs at target-only speed.
+
+### Backend Presets & Passthrough
+
+Tightwad auto-injects known-good environment variables per backend to prevent common failures:
+
+| Backend | GPUs | Auto-injected env |
+|---------|------|-------------------|
+| `hip` | 2+ | `HSA_ENABLE_SDMA=0`, `GPU_MAX_HW_QUEUES=1` |
+| `cuda` | any | *(none)* |
+
+These presets prevent SDMA hangs on ROCm multi-GPU setups without any manual configuration.
+
+**Override or extend** with `extra_args` and `env` in the coordinator section:
+
+```yaml
+coordinator:
+  backend: hip
+  gpus:
+    - name: "7900 XTX #0"
+      vram_gb: 24
+    - name: "7900 XTX #1"
+      vram_gb: 24
+  # Additional CLI args appended to llama-server command
+  extra_args: ["--no-mmap", "--no-warmup"]
+  # Environment variables passed to llama-server process
+  # User values override auto-injected presets
+  env:
+    HSA_ENABLE_SDMA: "1"      # override the default "0" preset
+    CUSTOM_VAR: "value"       # add your own
+```
+
+**Precedence:** Explicit `env` values in YAML always win over backend presets. Presets fill in any keys not explicitly set.
+
+### `models[].flash_attn`
+
+Controls the `--flash-attn` flag passed to llama-server. Accepts:
+
+| Value | Effect |
+|-------|--------|
+| `true` (default) | `--flash-attn on` |
+| `false` | Flag omitted |
+| `"on"` / `"off"` / `"auto"` | `--flash-attn <value>` (passed verbatim) |
+
+The `"auto"` option lets llama-server decide based on the model and backend.
 
 ## RPC Cluster Config
 
