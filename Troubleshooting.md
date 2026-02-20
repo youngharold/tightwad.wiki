@@ -107,6 +107,8 @@ rm ~/.tightwad/coordinator.pid
 2. Rebuild both from the same commit
 3. The RPC protocol is not versioned — mismatched builds will fail silently
 
+**Tightwad doctor check:** Run `tightwad doctor` before starting — it validates version compatibility. If running manually without tightwad, check versions: `llama-server --version` on coordinator and `rpc-server --version` on each worker. All must report the same build number (e.g., `version: 8111`).
+
 ## Mac rpc-server Exposes Two Devices
 
 **Symptom:** Coordinator sees 5 devices when you expect 4. The Mac shows up as two RPC entries (RPC0 and RPC1) at the same address. Tensor split gets applied to the wrong number of devices.
@@ -145,6 +147,19 @@ To see available device names, start without `--device` — it will list them (e
 2. Use `--device MTL0` on Mac workers
 3. Set `vram_gb` to `recommendedMaxWorkingSetSize` for Apple Silicon (shown at rpc-server startup)
 4. Recalculate `--tensor-split` proportionally to actual available VRAM
+
+## MoE Models Fail to Distribute via RPC
+
+**Symptom:** `alloc_tensor_range: failed to allocate RPC[...] buffer of size 22GB` even though tensor split gives that GPU much less than 22GB of the model.
+
+**Cause:** MoE (Mixture of Experts) models replicate routing tables and expert selection weights to **every** device. This adds ~20GB of per-device overhead regardless of tensor split. A GPU assigned only 14% of the model via `--tensor-split` still needs the full routing tables.
+
+**Example:** GPT-OSS 120B (~60GB Q4_K_XL) with `--tensor-split 0.18,0.14,0.34,0.34` — the 3060 (12GB) gets 14% of weights (~8.4GB) but needs +20GB for routing tables = 28GB total, far exceeding 12GB VRAM.
+
+**Fix:** For MoE models, either:
+1. Use only large GPUs (24GB+) as RPC workers
+2. Skip RPC entirely — use CPU offload on a single machine with enough total VRAM
+3. Use dense model alternatives when multi-GPU distribution is needed
 
 ## High System RAM Usage on Coordinator During Loading
 

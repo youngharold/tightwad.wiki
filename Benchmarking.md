@@ -190,6 +190,17 @@ Saves JSON to `benchmark_llama_openrouter.json` with per-prompt and per-category
 - Larger targets don't necessarily mean lower acceptance (405B beat 70B with the same 8B draft)
 - Cross-family is dead (~3%) regardless of model size
 
+### When Speculation Hurts: Target Speed Threshold
+
+| Target Speed | Speculation Result | Example |
+|:------------:|:------------------:|---------|
+| <3 tok/s | **1.8x speedup** | Qwen3-32B on 4-GPU RPC pool |
+| ~3-5 tok/s | **~1.5x speedup** | Dense models on slow pool |
+| ~8-10 tok/s | **Breakeven** | Estimated threshold |
+| >15 tok/s | **Slowdown** | GPT-OSS 120B MoE (19 tok/s baseline) |
+
+**Rule of thumb:** If your target already generates >10 tok/s, speculation adds overhead without benefit. Use direct mode instead.
+
 ### Cross-Family (Qwen3-8B → Llama 3.3 70B)
 
 | Acceptance | ~3% |
@@ -205,6 +216,24 @@ Cross-family drafting is not viable — different training data produces complet
 | Qwen3-32B pool + spec | 5.4 tok/s | **1.8x** |
 | Llama 3.3 70B pool direct | 2.2 tok/s | — |
 | Llama 3.3 70B pool + spec | 4.1 tok/s | **1.86x** |
+
+### MoE Model Test: GPT-OSS 20B → GPT-OSS 120B (LAN, CPU Offload)
+
+**Date:** 2026-02-19 | **Full report:** `benchmarks/GPT-OSS-120B-TEST-REPORT.md`
+
+| Metric | Value |
+|--------|:-----:|
+| Target | GPT-OSS 120B (MoE, 5.1B active) on 2x RX 7900 XTX + CPU offload |
+| Draft | GPT-OSS 20B (MXFP4) on RTX 4070 Ti Super + RTX 3060 |
+| Proxy | Tightwad on M4 Mac mini |
+| Acceptance Rate | **100.0%** (1,659/1,659 tokens) |
+| Baseline (direct) | **19.1 tok/s** (12.2s avg) |
+| Speculative (proxy) | **6.0 tok/s** (31.1s avg) |
+| Wall-clock Speedup | **0.39x** (2.5x slowdown) |
+
+**Key finding:** Despite perfect 100% acceptance, speculation is a net loss because the MoE target is already fast (~20 tok/s). With only 5.1B active parameters, the 120B model generates tokens faster than the draft→verify round-trip overhead. Speculation only helps when the target generates below ~8-10 tok/s.
+
+**MoE + RPC caveat:** MoE models replicate routing/expert tables per device (~20GB overhead), making RPC distribution to consumer GPUs (8-16GB) infeasible. The original plan to pool 76GB across 4 GPUs failed — fell back to 48GB GPU + 16GB CPU offload.
 
 ## benchmark_families.py — Multi-Family Cloud Benchmark
 
