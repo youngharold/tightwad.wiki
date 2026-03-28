@@ -7,7 +7,7 @@ The speculative decoding proxy accelerates inference by splitting work between t
 - **Draft model** (small, fast) — proposes candidate tokens at high speed
 - **Target model** (large, accurate) — verifies the draft in batch
 
-The output is **identical to running the target model alone**. The draft model only proposes — the target always has final say.
+The output is **identical to running the target model alone** (greedy decoding / temperature=0) or **statistically equivalent** (non-zero temperature). The draft model only proposes — the target always has final say.
 
 ## Why Not Just Use RPC?
 
@@ -371,6 +371,18 @@ tightwad/
     │   ├── draft_tokens_parallel()  # Multi-drafter racing (asyncio.gather)
     │   └── _draft_from_endpoint()   # Per-endpoint draft (llamacpp or ollama)
     ├── ProxyStats             # Acceptance rate + drafter win tracking
-    ├── apply_chat_template()  # Qwen3 chat format
+    ├── apply_chat_template()  # Auto-detected chat format
     └── create_app()           # Starlette app factory
 ```
+
+## References
+
+Speculative decoding was independently proposed by:
+
+- Leviathan, Y., Kalman, M., & Matias, Y. (2023). "Fast Inference from Transformers via Speculative Decoding." *ICML 2023*. [arXiv:2211.17192](https://arxiv.org/abs/2211.17192)
+- Chen, C., Borgeaud, S., Irving, G., et al. (2023). "Accelerating Large Language Model Decoding with Speculative Sampling." [arXiv:2302.01318](https://arxiv.org/abs/2302.01318)
+
+Tightwad's pipelining is inspired by:
+
+- "Speculative Speculative Decoding." *ICLR 2026*. [OpenReview](https://openreview.net/pdf?id=aL1Wnml9Ef)
+- "PEARL: Parallel Speculative Decoding with Adaptive Draft Length." *ICLR 2025*. [OpenReview](https://openreview.net/forum?id=QOXrVMiHGK)
