@@ -114,7 +114,17 @@ Each entry has the same fields as `draft:` (`url`, `model_name`, `backend`).
 
 ### `proxy.max_draft_tokens`
 
-Number of tokens the draft model generates per speculation round. Higher values mean more potential speedup but lower acceptance rates if the models diverge. Default: 8.
+Number of tokens the draft model generates per speculation round. Can be an integer (e.g., `32`) or `auto` for adaptive tuning. Default: `8`.
+
+**Auto mode** (`max_draft_tokens: auto` or `TIGHTWAD_MAX_DRAFT_TOKENS=auto`): The proxy adjusts the draft count at runtime based on a rolling window of acceptance rates and draft-vs-verify timing. When acceptance is high and drafts are cheap, it increases aggressively. When acceptance is low or drafts are expensive, it decreases. Starts at 16, range 4-64.
+
+### `proxy.consensus_mode`
+
+Controls multi-drafter token voting. When multiple `drafters` are configured, their outputs are compared before consulting the target. Tokens where drafters agree can be accepted without a target call. Values: `off` (default), `strict` (unanimous), `majority` (>50%), `any_disagree`.
+
+### `proxy.chat_template`
+
+Chat template for `/v1/chat/completions`. Values: `auto` (default, detects from target model family), `chatml`, `llama3`, `mistral`, `gemma`, `phi`, `deepseek`, `command-r`. Env var: `TIGHTWAD_CHAT_TEMPLATE`.
 
 ### `proxy.fallback_on_draft_failure`
 
@@ -289,7 +299,7 @@ When no YAML config file exists, Tightwad checks for `TIGHTWAD_DRAFT_URL` and `T
 | `TIGHTWAD_TARGET_BACKEND` | `proxy.target.backend` | `"ollama"` |
 | `TIGHTWAD_PORT` | `proxy.port` | `8088` |
 | `TIGHTWAD_HOST` | `proxy.host` | `"0.0.0.0"` |
-| `TIGHTWAD_MAX_DRAFT_TOKENS` | `proxy.max_draft_tokens` | `32` |
+| `TIGHTWAD_MAX_DRAFT_TOKENS` | `proxy.max_draft_tokens` | `8` (or `auto`) |
 
 **Example — proxy without any config file:**
 ```bash
