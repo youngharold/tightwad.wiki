@@ -156,6 +156,8 @@ To see available device names, start without `--device` — it will list them (e
 
 **Example:** GPT-OSS 120B (~60GB Q4_K_XL) with `--tensor-split 0.18,0.14,0.34,0.34` — the 3060 (12GB) gets 14% of weights (~8.4GB) but needs +20GB for routing tables = 28GB total, far exceeding 12GB VRAM.
 
+**Detection:** `tightwad inspect <model.gguf>` now shows MoE expert count and per-device shared overhead. `tightwad doctor` and `tightwad start` automatically warn when MoE models are assigned to GPUs with insufficient VRAM.
+
 **Fix:** For MoE models, either:
 1. Use only large GPUs (24GB+) as RPC workers
 2. Skip RPC entirely — use CPU offload on a single machine with enough total VRAM

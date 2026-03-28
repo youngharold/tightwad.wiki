@@ -179,7 +179,7 @@ Run with --fix to see suggested fixes.
 |---------|---------------|
 | Configuration | Config file exists, YAML parses, models and workers defined, structural validation (port ranges, VRAM positive, valid URLs, backend enum, max_draft_tokens range, duplicate RPC addresses) |
 | Binaries | `coordinator_binary` and `rpc_server_binary` findable via PATH or absolute path |
-| Models | Model files exist locally (Windows paths on Mac → SKIP), tensor split sums to ~1.0 |
+| Models | Model files exist locally (Windows paths on Mac → SKIP), tensor split sums to ~1.0, MoE VRAM warnings |
 | Network | TCP ping each worker RPC port, latency >10ms warns about WiFi |
 | Services | PID files for coordinator/proxy, HTTP health endpoints, draft/target reachability |
 | Versions | Local `llama-server --version`, SSH to workers for remote version, mismatch **errors** (FAIL) |
