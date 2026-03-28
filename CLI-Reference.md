@@ -186,6 +186,17 @@ Run with --fix to see suggested fixes.
 | Peer Agents | Probe each worker's peer agent (when `peer_port` configured), check reachability and version |
 | Model Families | Detect draft/target architecture via Ollama `/api/show` or llama-server `/props`, FAIL on mismatch |
 
+### Speculative Decoding Performance
+
+v0.4.1 includes several latency optimizations in the speculation loop:
+
+- **Persistent HTTP clients** — Ollama code paths reuse connections instead of creating new ones per request (5-15ms/round saved)
+- **Skip /tokenize for same-family** — confirmed at startup, eliminates 2 round trips per verify cycle (2-6ms saved)
+- **HTTP/2 multiplexing** — concurrent drafter requests share a single TCP connection
+- **KV cache slot pinning** — `id_slot: 0` ensures cache hits across speculation rounds
+- **Draft-verify pipelining** — overlaps next draft with current verification for up to 2x throughput
+- **Cost-aware auto-tune** — `max_draft_tokens: auto` now factors in draft vs verify timing
+
 **JSON output** (`--json`) returns a structured report suitable for CI or monitoring:
 
 ```bash

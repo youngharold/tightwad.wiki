@@ -89,6 +89,16 @@ proxy:
 
 Best for scenarios where the target is already fast (e.g., MoE models) and the goal is reducing target calls rather than speeding up generation.
 
+### Draft-Verify Pipelining
+
+v0.4.1 introduces overlapped speculation: while the target verifies round N, the draft model optimistically generates round N+1 assuming all tokens will be accepted. With 73-100% acceptance rates on same-family models, the optimistic assumption is correct most of the time — the next draft is ready immediately when verification completes.
+
+Based on "Speculative Speculative Decoding" (ICLR 2026) and PEARL (ICLR 2025). Can nearly double throughput by hiding draft latency behind verification latency.
+
+### Tree-Based Speculation (experimental)
+
+When multiple drafters produce different continuations, tightwad can build a speculation tree that branches at divergence points. The proxy verifies each branch against the target and accepts the longest valid path. Currently uses parallel verify requests per branch; native tree attention support in llama.cpp would enable single-pass tree verification.
+
 ## Server Backends
 
 The proxy supports two backend types for draft and target:
