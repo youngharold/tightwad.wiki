@@ -66,6 +66,29 @@ The draft generates N tokens with per-token IDs and logprobs. The target generat
 
 The `speculation.py` module implements both greedy and stochastic verification algorithms.
 
+### Consensus Verification (multi-drafter)
+
+When multiple drafters are configured, consensus mode compares all drafter outputs *before* contacting the target. Positions where drafters agree can be accepted directly, skipping the expensive target call entirely.
+
+Three modes (set via `proxy.consensus_mode` in cluster.yaml):
+- **`strict`** — require unanimous agreement from all drafters
+- **`majority`** — >50% of drafters must agree (majority token accepted)
+- **`any_disagree`** — accept unanimous positions, verify with target at first disagreement
+
+```yaml
+proxy:
+  consensus_mode: strict    # "off" (default), "strict", "majority", "any_disagree"
+  drafters:
+    - url: http://machine1:8081
+      model_name: qwen3-8b
+      backend: llamacpp
+    - url: http://machine2:8081
+      model_name: qwen3-8b
+      backend: llamacpp
+```
+
+Best for scenarios where the target is already fast (e.g., MoE models) and the goal is reducing target calls rather than speeding up generation.
+
 ## Server Backends
 
 The proxy supports two backend types for draft and target:

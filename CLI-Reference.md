@@ -182,7 +182,8 @@ Run with --fix to see suggested fixes.
 | Models | Model files exist locally (Windows paths on Mac → SKIP), tensor split sums to ~1.0, MoE VRAM warnings |
 | Network | TCP ping each worker RPC port, latency >10ms warns about WiFi |
 | Services | PID files for coordinator/proxy, HTTP health endpoints, draft/target reachability |
-| Versions | Local `llama-server --version`, SSH to workers for remote version, mismatch **errors** (FAIL) |
+| Versions | Local `llama-server --version`, SSH/peer to workers for remote version, mismatch **errors** (FAIL) |
+| Peer Agents | Probe each worker's peer agent (when `peer_port` configured), check reachability and version |
 | Model Families | Detect draft/target architecture via Ollama `/api/show` or llama-server `/props`, FAIL on mismatch |
 
 **JSON output** (`--json`) returns a structured report suitable for CI or monitoring:
