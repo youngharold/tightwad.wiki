@@ -124,7 +124,7 @@ Asks for overwrite confirmation if the output file already exists.
 
 ### `tightwad doctor`
 
-Run a full diagnostic check of your cluster setup: configuration, binaries, model files, network connectivity, running services, and version compatibility.
+Run a full diagnostic check of your cluster setup: configuration, binaries, model files, network connectivity, running services, version matching, and model family compatibility.
 
 ```
 tightwad doctor [--fix] [--json]
@@ -182,7 +182,8 @@ Run with --fix to see suggested fixes.
 | Models | Model files exist locally (Windows paths on Mac → SKIP), tensor split sums to ~1.0 |
 | Network | TCP ping each worker RPC port, latency >10ms warns about WiFi |
 | Services | PID files for coordinator/proxy, HTTP health endpoints, draft/target reachability |
-| Versions | Local `llama-server --version`, SSH to workers for remote version, mismatch warnings |
+| Versions | Local `llama-server --version`, SSH to workers for remote version, mismatch **errors** (FAIL) |
+| Model Families | Detect draft/target architecture via Ollama `/api/show` or llama-server `/props`, FAIL on mismatch |
 
 **JSON output** (`--json`) returns a structured report suitable for CI or monitoring:
 
@@ -403,17 +404,21 @@ Models: qwen3-32b, deepseek-r1-70b, llama3.3-70b
 
 ### `tightwad start`
 
-Start the coordinator llama-server. Checks all RPC workers are healthy before launching.
+Start the coordinator llama-server. Checks all RPC workers are healthy and verifies llama.cpp version consistency before launching.
 
 ```
-tightwad start [-m MODEL]
+tightwad start [-m MODEL] [--skip-version-check] [--ram-reclaim off|on|auto]
 ```
 
 | Option | Description |
 |--------|-------------|
 | `-m, --model NAME` | Model name from config (default: model with `default: true`) |
+| `--skip-version-check` | Skip llama.cpp version matching between coordinator and workers |
+| `--ram-reclaim MODE` | RAM reclaim mode: `off`, `on`, or `auto` (default: from config) |
 
 **Prerequisites:** All `rpc-server` instances must be running on workers.
+
+**Version enforcement:** Before launching, the coordinator queries each worker's llama.cpp version via SSH and refuses to start if any version differs from the local binary. This prevents the silent RPC failures caused by protocol mismatches between different llama.cpp builds. Use `--skip-version-check` to bypass (e.g., when SSH is not available but you've verified versions manually).
 
 ### `tightwad stop`
 

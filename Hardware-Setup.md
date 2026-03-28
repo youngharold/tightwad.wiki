@@ -10,7 +10,7 @@ The fastest way to get started. Download matching `rpc-server` and `llama-server
 | macOS ARM | `llama-b8079-bin-macos-arm64.tar.gz` | `rpc-server`, `llama-server` |
 | Linux ROCm | Build from source (see below) | `rpc-server`, `llama-server` |
 
-**Critical:** All binaries must be from the **same release**. Version mismatches cause silent failures — the coordinator will hang during model loading with no error message.
+**Critical:** All binaries must be from the **same release**. Version mismatches cause silent failures — the coordinator will hang during model loading with no error message. `tightwad start` enforces this by checking versions via SSH before launching (use `--skip-version-check` to bypass). `tightwad doctor` reports mismatches as errors.
 
 ## Worker Setup
 

@@ -223,7 +223,7 @@ RPC GPU Pool (4070+3060+2070+M2, running 32B)
 **Why this works:** RPC tensor-parallelism ships 100-300 MB per inference step. Autoregressive generation means paying that cost per token — 3 tok/s. With speculation, the draft model generates 32 tokens locally (no network), then the pool verifies all 32 in one batch forward pass — one RPC round-trip for 32 tokens instead of 32 round-trips for 32 tokens.
 
 **Requirements:**
-- Draft model must be **same family** as target (e.g., Qwen3-1.7B → Qwen3-32B)
+- Draft model must be **same family** as target (e.g., Qwen3-1.7B → Qwen3-32B). Tightwad auto-detects families at proxy startup and warns on mismatch
 - Draft backend must be **llamacpp** (not Ollama) for prompt-append verification. Ollama falls back to text-match which provides NO batch speedup
 - Draft model can run on literally anything — 2GB GPU, laptop CPU, Raspberry Pi
 - Target is the RPC pool coordinator URL
