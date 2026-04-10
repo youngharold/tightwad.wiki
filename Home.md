@@ -9,7 +9,7 @@ Mixed-vendor GPU inference cluster manager with speculative decoding proxy.
 docker run --rm --network host \
   -e TIGHTWAD_DRAFT_URL=http://192.168.1.10:11434 \
   -e TIGHTWAD_TARGET_URL=http://192.168.1.20:11434 \
-  ghcr.io/akivasolutions/tightwad
+  ghcr.io/youngharold/tightwad
 ```
 
 **Or** install and auto-discover servers:
