@@ -19,11 +19,14 @@ tightwad init    # scans LAN, finds Ollama/llama-server, generates config
 tightwad proxy start
 ```
 
-## Three Modes
+## Six Modes
 
-1. **RPC Cluster** — Pool CUDA + ROCm GPUs across machines into a single inference endpoint using llama.cpp RPC
-2. **Speculative Decoding Proxy** — A fast draft model proposes tokens, a large target model verifies them in batch. Output quality identical to the target model alone, 2-3x faster. Includes a **live web dashboard** at `/dashboard` with server health, SVG charts, and per-request timing.
-3. **Swarm Transfer** — BitTorrent-style P2P model distribution. Split GGUF files into 64 MB pieces with SHA256 hashes, pull from any peer that has pieces.
+1. **Combined Mode — Speculation Over a Pool** (the killer feature) — When a model doesn't fit on one machine, pool GPUs via RPC **and** speculate on top. Batch verification amortizes RPC latency — 32 tokens per round-trip instead of 1. **1.86x measured speedup** on Llama 3.3 70B across 4 GPUs over WiFi.
+2. **Speculative Decoding Proxy** — A fast draft model proposes tokens, a large target model verifies them in batch. Output quality equivalent to the target model alone, up to 2x faster. Ships token IDs (bytes), not tensor data. Includes a **live web dashboard** at `/dashboard` with server health, SVG charts, and per-request timing.
+3. **Multi-Drafter Consensus** — Race multiple cheap drafters in parallel. When they agree, the target GPU is skipped entirely. Three consensus modes: `strict`, `majority`, `any_disagree`. Tree-based speculation for branching paths, Prometheus metrics for accept/fallback rates.
+4. **RPC Cluster** — Pool CUDA + ROCm + Metal GPUs across machines into a single OpenAI-compatible endpoint using llama.cpp RPC. Hot-swap models without restarting workers.
+5. **Quality Gate — CPU Fleet Drafts, GPU Reviews** — Full-response level (not token-level). A fleet of cheap machines generates complete responses; a powerful GPU reviews each one, approving, correcting, or rejecting. 60-80% pass unchanged. `tightwad gate start`.
+6. **Swarm Transfer** — BitTorrent-style P2P model distribution. Split GGUF files into 64 MB pieces with SHA256 hashes, pull from any peer that has pieces. Rarest-first selection, resume on interrupt, delta updates.
 
 ## Pages
 
