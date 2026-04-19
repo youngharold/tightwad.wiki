@@ -32,6 +32,7 @@ tightwad proxy start
 
 - [[Architecture]] — RPC cluster design, data flow, Docker deployment, and tensor split calculation
 - [[Speculative Decoding]] — How the proxy works, verification algorithm, use cases
+- [[MoE Support]] — Expert-aware placement, defusion, profile-guided placement, MoE benchmarks
 - [[Hardware Setup]] — Building llama.cpp for CUDA/ROCm workers and coordinator
 - [[Configuration]] — cluster.yaml reference, env var config, Docker deployment
 - [[CLI Reference]] — All commands and options (init, proxy, cluster, swarm)
