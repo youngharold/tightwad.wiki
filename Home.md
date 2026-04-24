@@ -42,8 +42,15 @@ tightwad proxy start
 - [[Network Optimization]] — Bandwidth tuning and layer placement
 - [[OpenClaw Integration]] — Registering Tightwad as an OpenClaw provider
 
+## The Research Behind It
+
+Speculative decoding is what Google, DeepMind, and most production inference stacks already use to accelerate frontier models. Tightwad packages it for home hardware.
+
+- **Leviathan, Kalman, Matias (2022/2023).** *Fast Inference from Transformers via Speculative Decoding.* ICML 2023. [arXiv:2211.17192](https://arxiv.org/abs/2211.17192) — the foundational paper.
+- **Chen et al. (2023).** *Accelerating Large Language Model Decoding with Speculative Sampling.* DeepMind. [arXiv:2302.01318](https://arxiv.org/abs/2302.01318) — independent parallel formulation with stochastic-sampling extension.
+- **Google Research (2024).** *Looking Back at Speculative Decoding.* [Blog retrospective](https://research.google/blog/looking-back-at-speculative-decoding/) from the original authors covering production deployment.
+
 ## Quick Links
 
 - [llama.cpp RPC docs](https://github.com/ggml-org/llama.cpp/blob/master/tools/rpc)
 - [Cross-vendor RPC confirmation](https://github.com/ggml-org/llama.cpp/discussions/9257)
-- [Speculative decoding (Google Research)](https://research.google/blog/looking-back-at-speculative-decoding/)
